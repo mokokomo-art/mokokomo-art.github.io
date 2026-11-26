@@ -138,7 +138,7 @@
     // instead of cycling through GRID_IMAGES -- title/size/year below come straight from
     // that piece's row in arrays/Art-Array.txt, typed in here since this is a fixed,
     // hand-picked override rather than a data-driven listing like art-display.html
-    const RETURN_VISIT_IMAGE = 'images/images-small/(yellow-red, yellow-black)-small.webp';
+    const RETURN_VISIT_IMAGE = 'images/support%20images/Seal_of_Good_Practice.svg';
     const RETURN_VISIT_TITLE = '(yellow and red, yellow and black)';
     const RETURN_VISIT_SIZE = '45" x 26"';
     const RETURN_VISIT_YEAR = '2026';
@@ -147,6 +147,14 @@
     const SHOW_RETURN_VISIT_TITLE = false;
     // text in the box below the grid on a return visit (first visit keeps the page's own text)
     const RETURN_VISIT_BOX_TEXT = 'this space is no longer intentionally left blank';
+    // how much the grid lines are faded where they cross the return-visit image (the seal):
+    // 0 = lines at full strength, 1 = lines hidden completely inside the seal.
+    // The dots are not affected -- they stay on top at full strength.
+    const SEAL_LINE_FADE = 0.7;
+    // the seal (and its line-fading copy) start invisible and fade up just after the dots start
+    const SEAL_OPACITY = 1;           // see-through amount for the seal: 1 = fully solid, 0 = invisible
+    const SEAL_FADE_DELAY_MS = 500;   // wait after the dots start before the fade up begins (1000 = 1 second)
+    const SEAL_FADE_MS = 2000;        // how long the fade up takes (1000 = 1 second)
 
     // preload and fully decode every cycled image well ahead of time (cycling doesn't
     // start for several seconds anyway) - Safari's WebP decode can lag behind the cut
@@ -624,6 +632,35 @@
         fadeImage.classList.add('revealed');
         gridImageCycleStarted = true; // also blocks the normal animationend listener from ever starting a cycle here
         fadeImage.src = RETURN_VISIT_IMAGE;
+        // the seal starts invisible; it fades up below (see SEAL_OPACITY / SEAL_FADE_DELAY_MS / SEAL_FADE_MS)
+        fadeImage.style.transition = `opacity ${SEAL_FADE_MS}ms ease`;
+        fadeImage.style.opacity = '0';
+
+        // a second copy of the seal, laid over the grid lines but under the dots (see
+        // .seal-line-cover in index.css); being partly see-through, it makes the lines
+        // inside the seal lighter by SEAL_LINE_FADE while leaving the lines outside alone
+        const sealCover = document.createElement('img');
+        sealCover.className = 'seal-line-cover';
+        sealCover.src = RETURN_VISIT_IMAGE;
+        sealCover.alt = '';
+        fadeImage.after(sealCover);
+        // keep the copy exactly on top of the seal -- the seal's box is set by positionGridBox()
+        function syncSealCover() {
+          sealCover.style.left = fadeImage.style.left;
+          sealCover.style.top = fadeImage.style.top;
+          sealCover.style.width = fadeImage.style.width;
+          sealCover.style.height = fadeImage.style.height;
+        }
+        syncSealCover();
+        window.addEventListener('load', syncSealCover);
+        window.addEventListener('resize', syncSealCover);
+        window.addEventListener('orientationchange', syncSealCover);
+        sealCover.style.transition = `opacity ${SEAL_FADE_MS}ms ease`;
+        // fade the seal and its copy up together, just after the dots have started
+        setTimeout(() => {
+          fadeImage.style.opacity = SEAL_OPACITY;
+          sealCover.style.opacity = SEAL_LINE_FADE;
+        }, SEAL_FADE_DELAY_MS);
       }
       const gridTitle = document.querySelector('.grid-title');
       if (gridTitle && SHOW_RETURN_VISIT_TITLE) {
