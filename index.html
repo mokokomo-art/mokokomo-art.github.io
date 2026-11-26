@@ -437,7 +437,12 @@
         // fade image: box sized/positioned to fit inside the frame with a margin;
         // object-fit: contain (in CSS) lets each image find its own fit within that
         // fixed box, whichever dimension binds depending on that image's own aspect ratio
-        const IMG_MARGIN = 24;
+        // on a return visit (the seal), narrow screens like a phone in portrait use a smaller
+        // margin, since the grid there is short and a 24px margin leaves the seal very small
+        const IMG_MARGIN_NARROW = 4;       // margin on narrow screens, return visit only
+        const NARROW_SCREEN_MAX_PX = 600;  // screens narrower than this count as narrow
+        const isReturnVisit = document.documentElement.classList.contains('skip-intro');
+        const IMG_MARGIN = (isReturnVisit && window.innerWidth < NARROW_SCREEN_MAX_PX) ? IMG_MARGIN_NARROW : 24;
         const fadeImage = document.querySelector('.grid-fade-image');
         if (fadeImage) {
           fadeImage.style.left = (finalLeft + IMG_MARGIN) + 'px';
