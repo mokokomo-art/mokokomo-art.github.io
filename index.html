@@ -17,6 +17,9 @@
     // set before body renders, so a repeat visit this session never paints the intro at all
     if (!DEV_ALWAYS_PLAY_INTRO && sessionStorage.getItem('introPlayed')) {
       document.documentElement.classList.add('skip-intro');
+      // grid lines stay hidden until the return screen is picked, since some screens
+      // have no grid -- this way the lines never flash up first (see startReturnScreen)
+      document.documentElement.classList.add('return-pending');
     }
   </script>
 </head>
@@ -134,27 +137,45 @@
     let gridImageIndex = 0;
     let gridImageCycleStarted = false;
 
-    // shown once, static, on a repeat visit within the same session (ID 16, "(yellow and red, yellow and black)")
-    // instead of cycling through GRID_IMAGES -- title/size/year below come straight from
-    // that piece's row in arrays/Art-Array.txt, typed in here since this is a fixed,
-    // hand-picked override rather than a data-driven listing like art-display.html
-    const RETURN_VISIT_IMAGE = 'images/support%20images/Seal_of_Good_Practice.svg';
-    const RETURN_VISIT_TITLE = '(yellow and red, yellow and black)';
-    const RETURN_VISIT_SIZE = '45" x 26"';
-    const RETURN_VISIT_YEAR = '2026';
-    // TEMPORARY SWITCH: false = hide the piece's title/year/size under the grid on a return visit
-    // (the blank box then sits the usual distance below the grid itself); true = show it
-    const SHOW_RETURN_VISIT_TITLE = false;
-    // text in the box below the grid on a return visit (first visit keeps the page's own text)
-    const RETURN_VISIT_BOX_TEXT = 'this space is no longer intentionally left blank';
-    // how much the grid lines are faded where they cross the return-visit image (the seal):
-    // 0 = lines at full strength, 1 = lines hidden completely inside the seal.
-    // The dots are not affected -- they stay on top at full strength.
-    const SEAL_LINE_FADE = 0.7;
-    // the seal (and its line-fading copy) start invisible and fade up just after the dots start
-    const SEAL_OPACITY = 1;           // see-through amount for the seal: 1 = fully solid, 0 = invisible
-    const SEAL_FADE_DELAY_MS = 500;   // wait after the dots start before the fade up begins (1000 = 1 second)
-    const SEAL_FADE_MS = 2000;        // how long the fade up takes (1000 = 1 second)
+    // ===== return visits: a different screen in the grid and the blank box each time =====
+    // Each return screen lives in its own folder in home-returns/ (its code, its look, and
+    // any art of its own), and is listed in arrays/home-returns-array.txt. On a return
+    // visit the page shows the next screen in that list, in order, starting over after the last.
+    // SWITCH: 0 = each return visit shows the next screen in order; a screen's ID number =
+    // always show that screen (also handy for working on one). Set to 2, the seal, for now.
+    const DEV_RETURN_SCREEN = 2;
+
+    const redrawFns = []; // each return screen's "draw again" steps (see onRedraw below)
+
+    // what a return screen gets to work with -- kept up to date by positionGridBox()
+    // below, and read by each screen's own return.js
+    window.homeGrid = {
+      box: document.querySelector('.grid-box'),          // the grid; anything added here sits among the lines
+      image: document.querySelector('.grid-fade-image'), // the image spot in the middle of the grid
+      boxText: document.querySelector('.reveal-text'),   // the text in the box below the grid
+      artImages: GRID_IMAGES, // the small art images the first visit cycles through
+      xLines: [],   // vertical lines visible inside the frame, left to right (pixel positions in the grid)
+      yLines: [],   // horizontal lines, bottom to top (pixel positions in the grid)
+      spacing: 0,   // the distance between two grid lines, in pixels
+      frame: null,  // the "grid space": the visible part of the grid, { left, top, width, height }
+      folder: '',   // this screen's own folder, e.g. 'home-returns/roots-of-unity/'
+      // run fn again every time the grid is rebuilt (page load, resize, turning the phone)
+      onRedraw(fn) { redrawFns.push(fn); },
+      // put text in the box below the grid, and show it
+      setBoxText(text) {
+        this.boxText.textContent = text;
+        this.boxText.classList.add('revealed');
+      },
+      // show a title under the grid (can include html)
+      showTitle(html) {
+        const gridTitle = document.querySelector('.grid-title');
+        if (!gridTitle) return;
+        gridTitle.innerHTML = html;
+        gridTitle.style.display = 'block';
+        syncGridTitlePosition();
+        redrawFns.push(syncGridTitlePosition);
+      }
+    };
 
     // preload and fully decode every cycled image well ahead of time (cycling doesn't
     // start for several seconds anyway) - Safari's WebP decode can lag behind the cut
@@ -165,49 +186,7 @@
       if (img.decode) img.decode().catch(() => {});
     });
 
-    // ===== grid dots (return visit only) =====
-    // grid coordinates: 0,0 = lower-left crossing visible inside the frame --
-    // bottom visible horizontal line x leftmost visible vertical line (one right of the "e" anchor).
-    // x counts vertical lines to the right, y counts horizontal lines up.
-    // Dots appear one at a time at random crossings. Once there are DOT_COUNT of them,
-    // each new dot also removes the oldest one.
-    const DOT_COUNT = 20;         // how many dots are on the grid at once
-    const DOT_INTERVAL_MS = 500;  // time between each new dot (milliseconds; 1000 = 1 second)
-    const DOT_FADE_MS = 200;      // how long each dot takes to fade up, and to fade out
-    // the dot colors (order set by DOT_COLOR_ORDER below) -- add more by adding to the list
-    const DOT_COLORS = [
-      '#ffffff',  // white
-      '#749e8e',  // menu green (style.css), 20% darker
-      '#7d4d5f'   // name-text plum (index.css), 10% lighter
-    ];
-    // DOT_COLOR_ORDER: 'random' -- each dot picks a color at random (see DOT_MAX_REPEAT), or
-    // 'sequence' -- each dot takes the next color in DOT_COLORS, starting over after the last one
-    const DOT_COLOR_ORDER = 'sequence';
-    const DOT_MAX_REPEAT = 1;     // random only: a color can appear at most this many times in a row
-    // dots come in two kinds -- filled, or just a circle outline -- in a fixed pattern (not random).
-    // DOT_MOSTLY: which kind most of the dots are, 'filled' or 'outline'.
-    // DOT_EVERY: every Nth dot is the OTHER kind. 0 = none (all DOT_MOSTLY), 1 = all the other
-    //            kind, 2 = every other one (half), 3 = one in three, 4 = one in four, and so on.
-    const DOT_MOSTLY = 'filled';
-    const DOT_EVERY = 2;
-    const DOT_OUTLINE_PX = 2;      // outline thickness, in pixels
-    let dotCount = 0;              // how many dots have been added so far
-    let recentDotColors = [];     // colors of the most recent dots, newest last
-
-    // next color in the list (sequence), or a random one that never repeats more than DOT_MAX_REPEAT times in a row
-    function pickDotColor() {
-      if (DOT_COLOR_ORDER === 'sequence') {
-        return DOT_COLORS[dotCount % DOT_COLORS.length]; // dotCount = dots added so far
-      }
-      const recent = recentDotColors.slice(-DOT_MAX_REPEAT);
-      const maxedOut = recent.length === DOT_MAX_REPEAT && recent.every(c => c === recent[0]) ? recent[0] : null;
-      const choices = DOT_COLORS.filter(c => c !== maxedOut);
-      const color = choices[Math.floor(Math.random() * choices.length)];
-      recentDotColors.push(color);
-      recentDotColors = recentDotColors.slice(-DOT_MAX_REPEAT);
-      return color;
-    }
-    let GRID_X = [], GRID_Y = [], dotSize = 0; // filled in by positionGridBox()
+    let GRID_X = [], GRID_Y = []; // filled in by positionGridBox()
 
     // ===== space between the bottom of the grid and the top of the blank box below =====
     // measured in grid squares (the distance between two grid lines), so the space grows
@@ -215,77 +194,9 @@
     const CONTENT_BOX_GAP_SQUARES = 2;
     let gridFinalBottomY = null; // where the grid's bottom edge ends up (page position), set by positionGridBox()
     let gridSpacing = 0;         // the distance between two grid lines, set by positionGridBox()
-    let dots = [];                // each dot on the grid: { gx, gy, el }, oldest first
-    let dotsStarted = false;
-
-    // sets a dot's size and position from its grid coordinates
-    function placeDot(dot) {
-      const el = dot.el;
-      const onGrid = GRID_X[dot.gx] !== undefined && GRID_Y[dot.gy] !== undefined;
-      el.style.display = onGrid ? '' : 'none'; // hidden if a resize left its column off the grid
-      if (!onGrid) return;
-      el.style.width = dotSize + 'px';
-      el.style.height = dotSize + 'px';
-      // lines are 1px wide, so a line's center is its position + 0.5
-      el.style.left = (GRID_X[dot.gx] + 0.5 - dotSize / 2) + 'px';
-      el.style.top = (GRID_Y[dot.gy] + 0.5 - dotSize / 2) + 'px';
-    }
-
-    // after a resize the grid lines are rebuilt: move every dot to its new spot,
-    // and put the dots back on top of the new lines
-    function drawDots() {
-      const gridBox = document.querySelector('.grid-box');
-      if (!gridBox) return;
-      dots.forEach(dot => { placeDot(dot); gridBox.appendChild(dot.el); });
-    }
-
-    function addRandomDot() {
-      const gridBox = document.querySelector('.grid-box');
-      if (!gridBox) return;
-      // pick a random crossing that doesn't already have a dot
-      const free = [];
-      GRID_X.forEach((_, gx) => GRID_Y.forEach((_, gy) => {
-        if (!dots.some(d => d.gx === gx && d.gy === gy)) free.push([gx, gy]);
-      }));
-      if (!free.length) return;
-      const [gx, gy] = free[Math.floor(Math.random() * free.length)];
-
-      // new dot: starts invisible, then fades up
-      const el = document.createElement('div');
-      el.className = 'grid-dot';
-      const color = pickDotColor();
-      dotCount++;
-      const isNth = DOT_EVERY > 0 && dotCount % DOT_EVERY === 0; // this one is the other kind
-      const isOutline = DOT_MOSTLY === 'outline' ? !isNth : isNth;
-      if (isOutline) {
-        // outline: see-through middle, colored ring -- same overall size as a filled dot
-        el.style.background = 'transparent';
-        el.style.border = `${DOT_OUTLINE_PX}px solid ${color}`;
-        el.style.boxSizing = 'border-box';
-      } else {
-        el.style.background = color;
-      }
-      el.style.transition = `opacity ${DOT_FADE_MS}ms ease`;
-      const dot = { gx, gy, el };
-      placeDot(dot);
-      gridBox.appendChild(el);
-      dots.push(dot);
-      requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('shown')));
-
-      // over the limit: fade out the oldest dot, then remove it
-      if (dots.length > DOT_COUNT) {
-        const oldest = dots.shift();
-        oldest.el.classList.remove('shown');
-        setTimeout(() => oldest.el.remove(), DOT_FADE_MS);
-      }
-    }
-
-    function startDots() {
-      if (dotsStarted) return;
-      dotsStarted = true;
-      addRandomDot();
-      setInterval(addRandomDot, DOT_INTERVAL_MS);
-    }
+    // return screens only: makes the grid space taller (downward) by this many grid squares --
+    // set from the "Extra Height" column of arrays/home-returns-array.txt (see startReturnScreen)
+    let gridSpaceExtraSquares = 0;
 
     function positionGridBox() {
       const a = document.querySelector('.letter-a');
@@ -311,7 +222,7 @@
       // 5 more horizontal lines, through u / r / i / c / e of "aurice", staggered in slightly after line 1
       let uTop = aTop;
       let eTop = null;
-      const hTops = [aTop]; // every horizontal line's top, top to bottom (for grid dots)
+      const hTops = [aTop]; // every horizontal line's top, top to bottom (for the return screens)
       document.querySelectorAll('.h-line').forEach((line, index) => {
         const letter = document.querySelector('.letter-' + line.dataset.letter);
         if (!letter) return;
@@ -366,7 +277,10 @@
       // phone landscape still scrolls, so leave those lines stopping at the 11th line.
       const isPhoneLandscape = window.matchMedia("(orientation: landscape) and (max-height: 1050px) and (hover: none) and (pointer: coarse)").matches;
       const viewportBottom = Math.round(window.innerHeight - homeRect.top);
-      const vLineHeight = isPhoneLandscape ? frameBottomAnchor : Math.max(frameBottomAnchor, viewportBottom);
+      // (+ any extra height a return screen asked for, so the grid box is tall enough to hold it)
+      const extraHeight = gridSpaceExtraSquares * spacing;
+      const vLineHeight = isPhoneLandscape ? frameBottomAnchor + extraHeight
+                                           : Math.max(frameBottomAnchor + extraHeight, viewportBottom);
 
       // grid-box itself needs to actually be this tall, or its own clip-path (and the
       // frame-box shrink that relies on it) can never reveal anything past .home's short natural height
@@ -385,10 +299,9 @@
         gridBox.appendChild(line);
       });
 
-      // grid coordinates for the dots (see "grid dots" below positionGridBox)
+      // grid line positions for the return screens (handed over as homeGrid.xLines / yLines)
       GRID_X = positions.slice(1);        // vertical lines, left to right (trimmed to the frame below)
       GRID_Y = hTops.slice().reverse();   // horizontal lines, bottom to top
-      dotSize = Math.round(spacing / 2);  // 1/2 of the distance between horizontal lines
 
       // timed to the SECOND-TO-LAST vertical line's finish (positions.length - 2), not the
       // very last one -- so the clip-path finishes shrinking just before the final line
@@ -417,12 +330,12 @@
         const boxRightX = contentBoxEl.getBoundingClientRect().right - homeRect.left;
         const fitting = positions.filter(x => x > anchorX && x + grow <= boxRightX);
         const rightX = fitting.length ? fitting[fitting.length - 1] : anchorX + spacing;
-        // only the vertical lines visible inside the frame count as dot positions
+        // only the vertical lines visible inside the frame count
         GRID_X = GRID_X.filter(x => x <= rightX);
 
         const finalTop = aTop - grow;
         const finalLeft = (anchorX + spacing) - grow;
-        const finalBottom = frameBottomAnchor - FRAME_INSET_PX;
+        const finalBottom = frameBottomAnchor - FRAME_INSET_PX + extraHeight;
         // remembered for the blank box below (syncContentBoxPosition) -- the grid's FINAL bottom,
         // not where the frame happens to be mid-shrink
         gridFinalBottomY = homeRect.top + window.scrollY + finalBottom;
@@ -433,12 +346,13 @@
         const rightInset = gridBoxRectResized.width - (finalLeft + finalWidth);
         const bottomInset = gridBoxRectResized.height - (finalTop + finalHeight);
         const finalClip = `inset(${finalTop}px ${rightInset}px ${bottomInset}px ${finalLeft}px)`;
+        homeGrid.frame = { left: finalLeft, top: finalTop, width: finalWidth, height: finalHeight };
 
         // fade image: box sized/positioned to fit inside the frame with a margin;
         // object-fit: contain (in CSS) lets each image find its own fit within that
         // fixed box, whichever dimension binds depending on that image's own aspect ratio
-        // on a return visit (the seal), narrow screens like a phone in portrait use a smaller
-        // margin, since the grid there is short and a 24px margin leaves the seal very small
+        // on a return visit, narrow screens like a phone in portrait use a smaller margin,
+        // since the grid there is short and a 24px margin leaves the image very small
         const IMG_MARGIN_NARROW = 4;       // margin on narrow screens, return visit only
         const NARROW_SCREEN_MAX_PX = 600;  // screens narrower than this count as narrow
         const isReturnVisit = document.documentElement.classList.contains('skip-intro');
@@ -501,6 +415,12 @@
         }
       }
       syncContentBoxPosition();
+
+      // keep the return screen's information up to date, then let it draw again
+      homeGrid.xLines = GRID_X;
+      homeGrid.yLines = GRID_Y;
+      homeGrid.spacing = spacing;
+      redrawFns.forEach(fn => fn());
     }
 
     // places the blank box ("this space left intentionally blank") CONTENT_BOX_GAP_SQUARES
@@ -614,70 +534,73 @@
     window.addEventListener('load', positionGridBox);
     window.addEventListener('resize', positionGridBox);
     window.addEventListener('orientationchange', positionGridBox);
+
     if (skipIntro) {
-      // redraw dots after anything that rebuilds the grid lines
-      window.addEventListener('load', drawDots);
-      window.addEventListener('resize', drawDots);
-      window.addEventListener('orientationchange', drawDots);
-      startDots();
+      // the reveal chain normally fires off the frame-box's transitionend, which never
+      // happens on a return visit -- show the box directly. Its text stays hidden until
+      // the return screen fills it in (homeGrid.setBoxText), so the first visit's text never flashes.
+      const contentBox = document.querySelector('.content-box');
+      if (contentBox) contentBox.classList.add('revealed');
+      gridImageCycleStarted = true; // blocks the first visit's image cycle from ever starting here
+      startReturnScreen();
     }
 
-    if (skipIntro) {
-      // the reveal chain below normally fires off the frame-box's transitionend, which
-      // never happens when there's no transition to begin with - do it directly instead
-      const contentBox = document.querySelector('.content-box');
-      const revealText = document.querySelector('.reveal-text');
-      const fadeImage = document.querySelector('.grid-fade-image');
-      if (contentBox) contentBox.classList.add('revealed');
-      if (revealText) {
-        revealText.textContent = RETURN_VISIT_BOX_TEXT;
-        revealText.classList.add('revealed');
+    // reads arrays/home-returns-array.txt, picks the next screen in order, and loads that
+    // screen's return.css, then its return.js (after the css, so nothing shows unstyled)
+    function startReturnScreen() {
+      // the grid lines were hidden while waiting (see 'return-pending' at the top of this
+      // file): show them, or keep them off for a screen with no grid
+      function showGridLines(show) {
+        document.documentElement.classList.toggle('no-grid', !show);
+        document.documentElement.classList.remove('return-pending');
       }
-      if (fadeImage) {
-        fadeImage.classList.add('revealed');
-        gridImageCycleStarted = true; // also blocks the normal animationend listener from ever starting a cycle here
-        fadeImage.src = RETURN_VISIT_IMAGE;
-        // the seal starts invisible; it fades up below (see SEAL_OPACITY / SEAL_FADE_DELAY_MS / SEAL_FADE_MS)
-        fadeImage.style.transition = `opacity ${SEAL_FADE_MS}ms ease`;
-        fadeImage.style.opacity = '0';
+      fetch('arrays/home-returns-array.txt')
+        .then(response => response.text())
+        .then(text => {
+          // one row per screen: ID, Name, Folder, Grid, Extra Height -- tab-separated, first row is the header.
+          // Grid: yes = show the grid lines, no = no grid lines (blank also means yes)
+          // Extra Height: make the grid space taller, downward, by this many grid squares (blank = 0)
+          const rows = text.split(/\r?\n/).slice(1)
+            .filter(line => line.trim())
+            .map(line => {
+              const [id, name, folder, gridLines, extraHeight] = line.split('\t');
+              return { id: id.trim(), name: name.trim(), folder: folder.trim(),
+                       gridLines: (gridLines || '').trim().toLowerCase() !== 'no',
+                       extraHeight: parseFloat(extraHeight) || 0 };
+            });
+          if (!rows.length) { showGridLines(true); return; }
 
-        // a second copy of the seal, laid over the grid lines but under the dots (see
-        // .seal-line-cover in index.css); being partly see-through, it makes the lines
-        // inside the seal lighter by SEAL_LINE_FADE while leaving the lines outside alone
-        const sealCover = document.createElement('img');
-        sealCover.className = 'seal-line-cover';
-        sealCover.src = RETURN_VISIT_IMAGE;
-        sealCover.alt = '';
-        fadeImage.after(sealCover);
-        // keep the copy exactly on top of the seal -- the seal's box is set by positionGridBox()
-        function syncSealCover() {
-          sealCover.style.left = fadeImage.style.left;
-          sealCover.style.top = fadeImage.style.top;
-          sealCover.style.width = fadeImage.style.width;
-          sealCover.style.height = fadeImage.style.height;
-        }
-        syncSealCover();
-        window.addEventListener('load', syncSealCover);
-        window.addEventListener('resize', syncSealCover);
-        window.addEventListener('orientationchange', syncSealCover);
-        sealCover.style.transition = `opacity ${SEAL_FADE_MS}ms ease`;
-        // fade the seal and its copy up together, just after the dots have started
-        setTimeout(() => {
-          fadeImage.style.opacity = SEAL_OPACITY;
-          sealCover.style.opacity = SEAL_LINE_FADE;
-        }, SEAL_FADE_DELAY_MS);
-      }
-      const gridTitle = document.querySelector('.grid-title');
-      if (gridTitle && SHOW_RETURN_VISIT_TITLE) {
-        const gap = ' '.repeat(4);
-        gridTitle.innerHTML = '<span class="piece-name">' + RETURN_VISIT_TITLE + '</span><br>' + RETURN_VISIT_YEAR + gap + RETURN_VISIT_SIZE;
-        gridTitle.style.display = 'block';
-        syncGridTitlePosition();
-        // again once the page has finished loading -- the grid gets re-measured then too
-        window.addEventListener('load', syncGridTitlePosition);
-        window.addEventListener('resize', syncGridTitlePosition);
-        window.addEventListener('orientationchange', syncGridTitlePosition);
-      }
+          let row;
+          if (DEV_RETURN_SCREEN) {
+            row = rows.find(r => r.id === String(DEV_RETURN_SCREEN));
+          } else {
+            // which one is next is remembered in this browser, even after it's closed
+            const next = parseInt(localStorage.getItem('homeReturnNext'), 10) || 0;
+            row = rows[next % rows.length];
+            localStorage.setItem('homeReturnNext', String((next + 1) % rows.length));
+          }
+          if (!row) { showGridLines(true); return; }
+          // a taller grid space: work the grid out again before anything is shown
+          if (row.extraHeight) {
+            gridSpaceExtraSquares = row.extraHeight;
+            positionGridBox();
+          }
+          showGridLines(row.gridLines);
+
+          homeGrid.folder = 'home-returns/' + row.folder + '/';
+          const css = document.createElement('link');
+          css.rel = 'stylesheet';
+          css.href = homeGrid.folder + 'return.css';
+          const loadScript = () => {
+            const js = document.createElement('script');
+            js.src = homeGrid.folder + 'return.js';
+            document.body.appendChild(js);
+          };
+          css.onload = loadScript;
+          css.onerror = loadScript;
+          document.head.appendChild(css);
+        })
+        .catch(() => showGridLines(true)); // the list couldn't be read: at least show the grid
     }
   </script>
 

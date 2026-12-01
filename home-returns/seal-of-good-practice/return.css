@@ -1,0 +1,25 @@
+/* ===== return screen: seal of good practice (moved here from index.css) ===== */
+
+/* dot placed on a grid crossing; size and position set by this folder's return.js */
+.grid-dot {
+  position: absolute;
+  border-radius: 50%;
+  background: #fff;
+  opacity: 0; /* fades up when return.js adds .shown; fade speed set by DOT_FADE_MS in return.js */
+  z-index: 2; /* the dots sit above the seal cover below */
+}
+
+.grid-dot.shown {
+  opacity: 0.8;
+}
+
+/* a partly see-through copy of the seal laid over the grid lines (but under the dots),
+   so the lines look lighter inside the seal; how much lighter is set by SEAL_LINE_FADE in
+   return.js, and position/size are copied from the seal by return.js */
+.seal-line-cover {
+  position: absolute;
+  object-fit: contain;
+  opacity: 0;              /* fades up when return.js sets it; fade timing set in return.js */
+  pointer-events: none;
+  z-index: 1;
+}
