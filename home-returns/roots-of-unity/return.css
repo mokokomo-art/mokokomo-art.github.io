@@ -11,9 +11,10 @@
   pointer-events: none;
 }
 
-/* the axes and the unit circle: 1px white lines, same as the grid lines */
+/* the axes, the unit circle and the radius: 1px white lines, same as the grid lines */
 .axis,
-.unit-circle {
+.unit-circle,
+.radius {
   fill: none;
   stroke: #fff;
   stroke-width: 1;
@@ -53,4 +54,30 @@
 /* the i in i and -i: a plain italic letter, white like the numbers */
 .i-letter {
   font-style: italic;
+}
+
+/* the dots at the roots: white, hidden until the radius reaches the circle (return.js adds "shown") */
+.root-dot {
+  fill: #fff;
+  opacity: 0;
+}
+
+.root-dot.shown {
+  opacity: 1;
+}
+
+/* the turning copy of the radius: hidden until it starts turning (return.js adds "shown") */
+.radius.turning {
+  opacity: 0;
+}
+
+.radius.turning.shown {
+  opacity: 1;
+}
+
+/* the radius, the turning line and the hexagon sides: blue, same as the i info buttons,
+   and 4px wide (four times the other lines) */
+.radius {
+  stroke: #5ca2e1;
+  stroke-width: 4;
 }

@@ -3,6 +3,7 @@
 // arrays/home-returns-array.txt: the Grid and Extra Height columns).
 // In the grid space: the x axis draws in, then the y axis, then the unit circle,
 // with 1, i, -1, -i appearing at the ends of the axes as the circle reaches each one.
+// After the circle, a radius draws from the center out to k = 1 (60 degrees).
 // Everything for this screen sits inside this one block, so its names can never clash
 // with names in index.html or another screen. "grid" is what index.html hands over
 // (see window.homeGrid in index.html).
@@ -30,8 +31,18 @@
   // drawing times (1000 = 1 second), one after the other
   const X_AXIS_MS = 1000;   // x axis draws left to right, like the grid's own horizontal lines
   const Y_AXIS_MS = 1000;   // y axis draws top to bottom, like the grid's own vertical lines
-  const CIRCLE_MS = 8000;   // circle draws counterclockwise, starting at (1, 0)
+  const CIRCLE_MS = 6000;   // circle draws counterclockwise, starting at (1, 0)
+  // the circle's speed pattern: 'linear' = the same speed all the way round;
+  // 'ease-out' = fast at first, slowing to a stop (the axes and radius always use ease-out)
+  const CIRCLE_SPEED = 'linear';
   const START_DELAY_MS = 300; // wait after the page appears before the x axis starts
+  const RADIUS_MS = 1000;   // after the circle: a radius draws from the center out to k = 1
+  const DOT_SIZE_PX = 3;    // the dot at each root (3 = 6px across)
+  // then that line turns clockwise, pivoting on the k = 1 dot, until its other end lands on
+  // k = 2 (a 60 degree turn), leaving that side of the hexagon behind and a dot at k = 2.
+  // Then it pivots on k = 2 and turns again (120 degrees this time, swinging through the
+  // center) to land on k = 3, and so on round, until it lands back on k = 1.
+  const TURN_MS_PER_60 = 1000; // turning speed: time for each 60 degrees (a 120 degree turn takes twice this)
 
   // labels 1, i, -1, -i: each appears the moment the circle reaches its axis.
   // Each sits just past the end of its axis, this many pixels away.
@@ -51,6 +62,43 @@
   yAxis.setAttribute('class', 'axis');
   unitCircle.setAttribute('class', 'unit-circle');
   svg.append(xAxis, yAxis, unitCircle);
+
+  // the sixth roots of unity: k = 0 to 5, at k * 60 degrees counterclockwise from (1, 0)
+  let center = null; // origin and unit, saved by place()
+  function rootPoint(k) {
+    const a = k * 60 * Math.PI / 180;
+    return { x: center.x + Math.cos(a) * center.unit, y: center.y - Math.sin(a) * center.unit };
+  }
+  // the radius to k = 1 (drawn in once)
+  const radius = document.createElementNS(SVG_NS, 'line');
+  radius.setAttribute('class', 'radius');
+  // the turning line: takes the radius's place once the radius is drawn, then turns
+  const mover = document.createElementNS(SVG_NS, 'line');
+  mover.setAttribute('class', 'radius turning');
+  // the turns, pivoting on k = 1, 2, 3, 4, 5, 0 in that order. Each leaves a side of the
+  // hexagon behind, from its pivot to the root it lands on.
+  // Angles: the first turn starts pointing from k = 1 back to the center and turns 60 degrees;
+  // each later one starts pointing back at the previous root and turns 120 degrees.
+  const turns = [1, 2, 3, 4, 5, 0].map((k, n) => {
+    const side = document.createElementNS(SVG_NS, 'line');
+    side.setAttribute('class', 'radius turning');
+    const degrees = n === 0 ? 60 : 120;
+    const startAngle = k * 60 + 120 + degrees; // ends at k * 60 + 120: pointing at the next root
+    return { k: k, side: side, degrees: degrees, startAngle: startAngle };
+  });
+  let current = { pivot: 1, angle: turns[0].startAngle }; // where the turning line is right now
+  // a dot for each root (hidden until its turn)
+  const dots = [];
+  for (let k = 0; k < 6; k++) {
+    const dot = document.createElementNS(SVG_NS, 'circle');
+    dot.setAttribute('class', 'root-dot');
+    dot.setAttribute('r', DOT_SIZE_PX);
+    dots.push(dot);
+  }
+  svg.append(radius);
+  turns.forEach(t => svg.append(t.side));
+  svg.append(mover);
+  dots.forEach(dot => svg.append(dot)); // dots last, so they sit on top of the lines
   grid.box.appendChild(svg);
 
   // the labels. The i is a plain italic letter (look set by .i-letter in return.css).
@@ -72,10 +120,12 @@
 
   // each piece starts undrawn; "drawn" is set once its own drawing has started
   const pieces = [
-    { el: xAxis, ms: X_AXIS_MS, length: 0, drawn: false },
-    { el: yAxis, ms: Y_AXIS_MS, length: 0, drawn: false },
-    { el: unitCircle, ms: CIRCLE_MS, length: 0, drawn: false }
+    { el: xAxis, ms: X_AXIS_MS, speed: 'ease-out', length: 0, drawn: false },
+    { el: yAxis, ms: Y_AXIS_MS, speed: 'ease-out', length: 0, drawn: false },
+    { el: unitCircle, ms: CIRCLE_MS, speed: CIRCLE_SPEED, length: 0, drawn: false }
   ];
+  // the radius draws in the same way as the pieces above
+  pieces.push({ el: radius, ms: RADIUS_MS, speed: 'ease-out', length: 0, drawn: false });
 
   // works out the origin, the unit and the grid space from the grid as it is right now,
   // and places everything -- runs again whenever the grid is rebuilt (resize, turning the phone)
@@ -142,6 +192,27 @@
     unitCircle.setAttribute('cy', originY);
     unitCircle.setAttribute('r', unit);
     pieces[2].length = 2 * Math.PI * unit;
+    // the radius, the turning line, the sides and the dots
+    center = { x: originX, y: originY, unit: unit };
+    const k1 = rootPoint(1);
+    radius.setAttribute('x1', originX);
+    radius.setAttribute('y1', originY);
+    radius.setAttribute('x2', k1.x);
+    radius.setAttribute('y2', k1.y);
+    pieces[3].length = unit;
+    placeMover();
+    turns.forEach(t => {
+      const from = rootPoint(t.k), to = rootPoint((t.k + 1) % 6);
+      t.side.setAttribute('x1', from.x);
+      t.side.setAttribute('y1', from.y);
+      t.side.setAttribute('x2', to.x);
+      t.side.setAttribute('y2', to.y);
+    });
+    dots.forEach((dot, k) => {
+      const root = rootPoint(k);
+      dot.setAttribute('cx', root.x);
+      dot.setAttribute('cy', root.y);
+    });
 
     // labels: just past the end of each axis, lined up with it
     // (left/top is the point just past the end; "shift" slides the label outward from
@@ -172,12 +243,45 @@
     });
   }
 
+  // places the turning line: from its pivot root, pointing at its current angle
+  function placeMover() {
+    if (!center) return;
+    const pivot = rootPoint(current.pivot);
+    const a = current.angle * Math.PI / 180;
+    mover.setAttribute('x1', pivot.x);
+    mover.setAttribute('y1', pivot.y);
+    mover.setAttribute('x2', pivot.x + Math.cos(a) * center.unit);
+    mover.setAttribute('y2', pivot.y - Math.sin(a) * center.unit);
+  }
+
+  // turn n: the line pivots on its root and turns clockwise (ease-out); when it lands it
+  // leaves that side of the hexagon behind and shows the dot it landed on (except the
+  // last turn, which lands back on k = 1's dot), then the next turn starts
+  function runTurn(n) {
+    if (n >= turns.length) { mover.classList.remove('shown'); return; } // the sides now show the whole hexagon
+    const t = turns[n];
+    current.pivot = t.k;
+    const ms = TURN_MS_PER_60 * t.degrees / 60;
+    const begin = performance.now();
+    function frame(now) {
+      const f = Math.min((now - begin) / ms, 1);
+      const eased = 1 - (1 - f) * (1 - f); // ease-out: quick at first, slowing at the end
+      current.angle = t.startAngle - t.degrees * eased;
+      placeMover();
+      if (f < 1) { requestAnimationFrame(frame); return; }
+      t.side.classList.add('shown');
+      if (n < turns.length - 1) dots[(t.k + 1) % 6].classList.add('shown');
+      runTurn(n + 1);
+    }
+    requestAnimationFrame(frame);
+  }
+
   // draws one piece, then calls next() when it's done
   function drawPiece(piece, next) {
     piece.el.style.transition = 'none';
     piece.el.style.strokeDashoffset = piece.length;
     piece.el.getBoundingClientRect(); // makes the browser take the starting point before the change below
-    piece.el.style.transition = `stroke-dashoffset ${piece.ms}ms ease-out`;
+    piece.el.style.transition = `stroke-dashoffset ${piece.ms}ms ${piece.speed}`;
     piece.el.style.strokeDashoffset = 0;
     piece.drawn = true;
     setTimeout(next, piece.ms);
@@ -188,6 +292,7 @@
   // given share of the way round (0.25 = a quarter), as a share of CIRCLE_MS.
   // ease-out is the curve cubic-bezier(0, 0, 0.58, 1); found by narrowing in on the answer.
   function easeOutTimeFor(share) {
+    if (CIRCLE_SPEED === 'linear') return share; // same speed all the way: a quarter of the way = a quarter of the time
     const curve = (a, b, s) => 3 * (1 - s) * (1 - s) * s * a + 3 * (1 - s) * s * s * b + s * s * s;
     let low = 0, high = 1;
     for (let step = 0; step < 40; step++) {
@@ -209,7 +314,12 @@
   setTimeout(() => {
     drawPiece(pieces[0], () =>
       drawPiece(pieces[1], () => {
-        drawPiece(pieces[2], () => {});
+        drawPiece(pieces[2], () => drawPiece(pieces[3], () => {
+          dots[1].classList.add('shown');
+          radius.style.opacity = 0;       // the turning line takes the radius's place...
+          mover.classList.add('shown');
+          runTurn(0);                     // ...and starts turning
+        }));
         showLabelsAsCircleDraws();
       }));
   }, START_DELAY_MS);
