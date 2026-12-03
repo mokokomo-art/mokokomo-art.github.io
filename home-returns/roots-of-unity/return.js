@@ -31,7 +31,7 @@
   // drawing times (1000 = 1 second), one after the other
   const X_AXIS_MS = 1000;   // x axis draws left to right, like the grid's own horizontal lines
   const Y_AXIS_MS = 1000;   // y axis draws top to bottom, like the grid's own vertical lines
-  const CIRCLE_MS = 6000;   // circle draws counterclockwise, starting at (1, 0)
+  const CIRCLE_MS = 4000;   // circle draws counterclockwise, starting at (1, 0)
   // the circle's speed pattern: 'linear' = the same speed all the way round;
   // 'ease-out' = fast at first, slowing to a stop (the axes and radius always use ease-out)
   const CIRCLE_SPEED = 'linear';
@@ -42,7 +42,15 @@
   // k = 2 (a 60 degree turn), leaving that side of the hexagon behind and a dot at k = 2.
   // Then it pivots on k = 2 and turns again (120 degrees this time, swinging through the
   // center) to land on k = 3, and so on round, until it lands back on k = 1.
-  const TURN_MS_PER_60 = 1000; // turning speed: time for each 60 degrees (a 120 degree turn takes twice this)
+  // Then it goes round once more, taking away each side as it swings off it, ending on the
+  // side from k = 0 to k = 1. Then, the first animation in reverse: the line pivots on k = 1
+  // and turns clockwise 60 degrees until its free end reaches the center, making it the
+  // k = 1 radius again; then the radius shrinks from the circle back into the center.
+  // at the very end, the k = 1 dot disappears this long after the radius starts shrinking
+  // away from it (the shrink takes RADIUS_MS, so 1000 = just as the radius is gone)
+  const LAST_DOT_DELAY_MS = 750;
+  const LAST_DOT_FADE_MS = 500; // and fades out over this long (0 = disappears all at once)
+  const TURN_MS_PER_60 = 500; // turning speed: time for each 60 degrees (a 120 degree turn takes twice this)
 
   // labels 1, i, -1, -i: each appears the moment the circle reaches its axis.
   // Each sits just past the end of its axis, this many pixels away.
@@ -87,6 +95,7 @@
     return { k: k, side: side, degrees: degrees, startAngle: startAngle };
   });
   let current = { pivot: 1, angle: turns[0].startAngle }; // where the turning line is right now
+  let shrinkShare = null; // during the final shrink: how much of the radius is left (1 = all, 0 = none)
   // a dot for each root (hidden until its turn)
   const dots = [];
   for (let k = 0; k < 6; k++) {
@@ -246,6 +255,15 @@
   // places the turning line: from its pivot root, pointing at its current angle
   function placeMover() {
     if (!center) return;
+    if (shrinkShare !== null) {
+      // shrinking: from the center out toward k = 1, only shrinkShare of the way
+      const k1 = rootPoint(1);
+      mover.setAttribute('x1', center.x);
+      mover.setAttribute('y1', center.y);
+      mover.setAttribute('x2', center.x + (k1.x - center.x) * shrinkShare);
+      mover.setAttribute('y2', center.y + (k1.y - center.y) * shrinkShare);
+      return;
+    }
     const pivot = rootPoint(current.pivot);
     const a = current.angle * Math.PI / 180;
     mover.setAttribute('x1', pivot.x);
@@ -254,26 +272,78 @@
     mover.setAttribute('y2', pivot.y - Math.sin(a) * center.unit);
   }
 
-  // turn n: the line pivots on its root and turns clockwise (ease-out); when it lands it
-  // leaves that side of the hexagon behind and shows the dot it landed on (except the
-  // last turn, which lands back on k = 1's dot), then the next turn starts
+  // turn n: the line pivots on its root and turns clockwise (ease-out).
+  // First time round (n = 0 to 5): when it lands it leaves that side of the hexagon behind
+  // and shows the dot it landed on (except the last turn, which lands back on k = 1's dot).
+  // Second time round (n = 6 to 11): the same turns, all 120 degrees, but as the line
+  // swings away from each side, that side is taken away, and so is the dot its free end
+  // leaves. It ends on the side from k = 0 to
+  // k = 1, and then turnBackIntoRadius() takes over.
   function runTurn(n) {
-    if (n >= turns.length) { mover.classList.remove('shown'); return; } // the sides now show the whole hexagon
-    const t = turns[n];
+    if (n >= 2 * turns.length) { turnBackIntoRadius(); return; }
+    const secondRound = n >= turns.length;
+    const t = turns[n % turns.length];
+    const degrees = secondRound ? 120 : t.degrees;
+    const startAngle = t.k * 60 + 120 + degrees; // ends at k * 60 + 120: pointing at the next root
     current.pivot = t.k;
-    const ms = TURN_MS_PER_60 * t.degrees / 60;
+    if (secondRound) {
+      // the side the line is leaving: from the previous root to this one
+      turns.find(other => other.k === (t.k + 5) % 6).side.classList.remove('shown');
+      // and the dot its free end is leaving: the previous root -- except k = 1's dot,
+      // which stays until the radius is shrinking at the very end (see LAST_DOT_DELAY_MS)
+      if ((t.k + 5) % 6 !== 1) dots[(t.k + 5) % 6].classList.remove('shown');
+    }
+    const ms = TURN_MS_PER_60 * degrees / 60;
     const begin = performance.now();
     function frame(now) {
       const f = Math.min((now - begin) / ms, 1);
       const eased = 1 - (1 - f) * (1 - f); // ease-out: quick at first, slowing at the end
-      current.angle = t.startAngle - t.degrees * eased;
+      current.angle = startAngle - degrees * eased;
       placeMover();
       if (f < 1) { requestAnimationFrame(frame); return; }
-      t.side.classList.add('shown');
-      if (n < turns.length - 1) dots[(t.k + 1) % 6].classList.add('shown');
+      if (!secondRound) {
+        t.side.classList.add('shown');
+        if (n < turns.length - 1) dots[(t.k + 1) % 6].classList.add('shown');
+      }
       runTurn(n + 1);
     }
     requestAnimationFrame(frame);
+  }
+
+  // the ending: the line pivots on k = 1 (starting from the side k = 1 to k = 0, at 300
+  // degrees) and turns clockwise 60 degrees until its free end reaches the center (240
+  // degrees) -- the k = 1 radius again. Then the radius shrinks from the circle into the
+  // center, over RADIUS_MS: the radius drawing in, run backward (ease-in: slow at first,
+  // then quicker, the mirror of the ease-out it drew in with).
+  function turnBackIntoRadius() {
+    current.pivot = 1;
+    const ms = TURN_MS_PER_60;
+    const begin = performance.now();
+    function turnFrame(now) {
+      const f = Math.min((now - begin) / ms, 1);
+      const eased = 1 - (1 - f) * (1 - f); // ease-out, like the other turns
+      current.angle = 300 - 60 * eased;
+      placeMover();
+      if (f < 1) requestAnimationFrame(turnFrame); else shrinkRadius();
+    }
+    requestAnimationFrame(turnFrame);
+  }
+  function shrinkRadius() {
+    // k = 1's dot starts fading out LAST_DOT_DELAY_MS after the radius starts to shrink
+    setTimeout(() => {
+      dots[1].style.transition = `opacity ${LAST_DOT_FADE_MS}ms ease`;
+      dots[1].classList.remove('shown');
+    }, LAST_DOT_DELAY_MS);
+    const begin = performance.now();
+    function shrinkFrame(now) {
+      const f = Math.min((now - begin) / RADIUS_MS, 1);
+      const eased = f * f; // ease-in
+      shrinkShare = 1 - eased; // how much of the radius is left
+      placeMover();
+      if (f < 1) { requestAnimationFrame(shrinkFrame); return; }
+      mover.classList.remove('shown');
+    }
+    requestAnimationFrame(shrinkFrame);
   }
 
   // draws one piece, then calls next() when it's done
