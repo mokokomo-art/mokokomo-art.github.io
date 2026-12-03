@@ -81,3 +81,51 @@
   stroke: #5ca2e1;
   stroke-width: 4;
 }
+
+/* the third roots' radii: plum, same as the name and the menu icon */
+.radius.third-radius {
+  stroke: #6e394d;
+}
+
+/* the box text while it cross-dissolves: old and new text stacked in the same spot
+   (both in the one grid cell), centered, so one can fade out as the other fades up */
+.box-swap {
+  display: inline-grid;
+  justify-items: center;
+}
+
+.box-swap > span {
+  grid-area: 1 / 1;
+}
+
+/* the text in the box below the grid, on this screen only: twice the usual size
+   (index.css has 24px, and 21px on phones held upright) */
+.content-box p {
+  font-size: 48px;
+}
+
+@media (orientation: portrait) and (max-width: 700px) {
+  .content-box p {
+    font-size: 42px;
+  }
+}
+
+/* the fifth roots' radii: plum, same as the name and the menu icon */
+.radius.fifth-radius {
+  stroke: #6e394d;
+}
+
+/* the fifth roots' star: its color (gold) is set in return.js (FIFTH_STAR_COLOR); the radii
+   sit on top of it. Filled, with a 4px edge, so at the start (inner corners at the center)
+   it's hidden exactly under the radii. Hidden until the radii start widening (return.js adds "shown"). */
+.fifth-star {
+  fill: #e8d7a0;
+  stroke: #e8d7a0;
+  stroke-width: 4;
+  stroke-linejoin: round;
+  opacity: 0;
+}
+
+.fifth-star.shown {
+  opacity: 1;
+}

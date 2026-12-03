@@ -10,7 +10,8 @@
 (function (grid) {
 
   // text in the box below the grid
-  const BOX_TEXT = 'this space is no longer intentionally left blank';
+  // ('' = empty: the box starts blank, and each roots animation puts in its own text)
+  const BOX_TEXT = '';
 
   // where the vertical axis (x = 0) goes:
   //   'center'       -- the exact middle of the grid space (may fall between two lines)
@@ -50,6 +51,83 @@
   // away from it (the shrink takes RADIUS_MS, so 1000 = just as the radius is gone)
   const LAST_DOT_DELAY_MS = 750;
   const LAST_DOT_FADE_MS = 500; // and fades out over this long (0 = disappears all at once)
+
+  // ----- which roots animations play, and in what order -----
+  // Each one starts from the plain unit circle (axes, circle, labels) and should end
+  // back at it, so they can go in any order. Names: 'sixth', 'third', 'fifth'.
+  // While working on one, list just that one, e.g. ['third'].
+  const ROOTS_ORDER = ['fifth'];
+  // for working on the roots animations: true = the axes, circle and labels are already
+  // there when the page appears (no drawing in), and the roots start straight away.
+  // Set back to false for the real thing.
+  const SKIP_CIRCLE_DRAWING = true;
+
+  // ----- third roots of unity -----
+  // a radius draws out to each third root, 120, 240 and 360 degrees, all at the same time
+  // (before THIRD_ROTATION below turns the whole figure),
+  // with a dot appearing as each reaches the circle. Each takes RADIUS_MS.
+  const THIRD_ROOT_ANGLES = [120, 240, 360];
+  // the whole three-spoked figure is drawn turned counterclockwise by this many degrees:
+  // 90 puts the 360 spoke at the top (0 = 360 at the right, pointing at 1)
+  const THIRD_ROTATION = 0;
+  const THIRD_RADIUS_MS = 1500; // how long the three radii take to draw out (their own setting, apart from RADIUS_MS)
+  // the text in the box below the grid when the third roots start: replaces what's there,
+  // fading up in plum (the same color as the third roots' radii, set in return.css)
+  const THIRD_TEXT = 'third roots of unity';
+  const THIRD_TEXT_COLOR = '#6e394d';
+  // after the radii are drawn: a rest, then the three radii turn together, while the text
+  // cross-dissolves to THIRD_TEXT_2. Positive degrees = counterclockwise, negative = clockwise.
+  // 90 or -270 = the spoke at 1 ends at the top.
+  const THIRD_REST_MS = 250;
+  const THIRD_TURN_DEGREES = -270;
+  const THIRD_TURN_MS = 3000;     // the turn takes this long
+  const THIRD_TURN_SPEED = 'linear'; // 'linear' = the same speed all the way; 'ease-out' = fast, slowing to a stop
+  const THIRD_TEXT_2 = 'peace sign?';
+  const THIRD_TEXT_2_LAST_DEGREES = 120; // the cross-dissolve to it runs over this last part of the turn
+  // after the turn: chords draw one after another, clockwise, from the root at 0 (now at
+  // the top) to 240 (lower right), then to 120 (lower left), then back to 0. Then the radii fade out while the text
+  // cross-dissolves to THIRD_TEXT_3.
+  const THIRD_CHORD_MS = 1000;        // each chord
+  const THIRD_RADII_FADE_MS = 1000;   // the radii fading out, and the text cross-dissolve with them
+  const THIRD_TEXT_3 = 'equilateral triangle';
+  // as soon as the last chord is drawn, the chords are erased one after another, in the
+  // same clockwise order -- each one disappearing from its start to its end, the way it was
+  // drawn; the dot each one starts from fades as it goes
+  const THIRD_CHORD_ERASE_MS = 1000;   // each chord
+  // between drawing and erasing: the triangle holds this long, while the radii fade out
+  // and the text cross-dissolves to THIRD_TEXT_3
+  const THIRD_HOLD_MS = 1000;
+
+  // ----- fifth roots of unity -----
+  // a plum radius draws out to each fifth root, one after another, going clockwise from 0
+  // (0, then 288, 216, 144, 72 degrees), with a white dot appearing as each reaches the circle
+  const FIFTH_ROOT_ANGLES = [0, 288, 216, 144, 72];
+  const FIFTH_RADIUS_MS = 1000; // each radius
+  // the box text when the fifth roots start, fading up in plum (the radii's color)
+  const FIFTH_TEXT = 'fifth roots of unity';
+  const FIFTH_TEXT_COLOR = '#6e394d';
+  // after the last radius: the five radii (and dots) turn together.
+  // Positive degrees = counterclockwise, negative = clockwise.
+  const FIFTH_TURN_DEGREES = 90;
+  const FIFTH_TURN_MS = 1000;
+  const FIFTH_TURN_SPEED = 'linear'; // 'linear' = the same speed all the way; 'ease-out' = fast, slowing to a stop
+  // as the turn finishes, the text cross-dissolves to FIFTH_TEXT_2 over the last
+  // FIFTH_TEXT_2_LAST_DEGREES of the turn
+  const FIFTH_TEXT_2 = 'stick figure?';
+  const FIFTH_TEXT_2_LAST_DEGREES = 45;
+  // after the turn: the radii widen at the center until they become a five-pointed star.
+  // FIFTH_STAR_INNER = how far out the star's inner corners end up, as a share of the radius
+  // (0 = just the thin radii; 0.382 = the classic star, whose edges line up point to point)
+  const FIFTH_STAR_INNER = 0.33; // a little under the classic star's 0.382 (at 0.382 the edges are dead straight across)
+  const FIFTH_STAR_MS = 1500;
+  // the star is gold; while it widens, the plum radii dissolve into a brighter gold, so
+  // they read as the lit ridges of the arms and the star looks 3-D
+  const FIFTH_STAR_COLOR = '#e8d7a0';   // pale gold: the star's body
+  const FIFTH_RIDGE_COLOR = '#fbf1d0';  // pale cream gold: the radii, once dissolved
+  const FIFTH_TEXT_3 = 'Merry Christmas'; // the text cross-dissolves to this while the star widens, in the star's gold
+
+  // how long the box text takes to fade up when an animation changes it
+  const BOX_TEXT_FADE_MS = 1000;
   const TURN_MS_PER_60 = 500; // turning speed: time for each 60 degrees (a 120 degree turn takes twice this)
 
   // labels 1, i, -1, -i: each appears the moment the circle reaches its axis.
@@ -107,7 +185,52 @@
   svg.append(radius);
   turns.forEach(t => svg.append(t.side));
   svg.append(mover);
+  // third roots: a radius and a dot for each (hidden until their turn), all in one group
+  // so they can turn together
+  const thirdGroup = document.createElementNS(SVG_NS, 'g');
+  let thirdTurned = THIRD_ROTATION; // how far the group is turned, in degrees counterclockwise
+  const thirdRoots = THIRD_ROOT_ANGLES.map(angle => {
+    const line = document.createElementNS(SVG_NS, 'line');
+    line.setAttribute('class', 'radius third-radius');
+    const dot = document.createElementNS(SVG_NS, 'circle');
+    dot.setAttribute('class', 'root-dot');
+    dot.setAttribute('r', DOT_SIZE_PX);
+    thirdGroup.append(line);
+    return { angle: angle, line: line, dot: dot };
+  });
+  // the chords, drawn clockwise: 0 to 240, 240 to 120, 120 to 0 (in the group too, so
+  // they're turned with it -- 0 at the top, 240 lower right, 120 lower left)
+  const thirdChords = [[360, 240], [240, 120], [120, 0]].map(([from, to]) => {
+    const line = document.createElementNS(SVG_NS, 'line');
+    line.setAttribute('class', 'radius third-radius');
+    thirdGroup.append(line);
+    return { from: from, to: to, line: line };
+  });
+  thirdRoots.forEach(r => thirdGroup.append(r.dot)); // dots after the lines, so they sit on top
   dots.forEach(dot => svg.append(dot)); // dots last, so they sit on top of the lines
+  svg.append(thirdGroup);
+
+  // fifth roots: a radius and a dot for each (hidden until their turn), in their own group
+  const fifthGroup = document.createElementNS(SVG_NS, 'g');
+  let fifthTurned = 0; // how far the group is turned, in degrees counterclockwise
+  const fifthRoots = FIFTH_ROOT_ANGLES.map(angle => {
+    const line = document.createElementNS(SVG_NS, 'line');
+    line.setAttribute('class', 'radius fifth-radius');
+    const dot = document.createElementNS(SVG_NS, 'circle');
+    dot.setAttribute('class', 'root-dot');
+    dot.setAttribute('r', DOT_SIZE_PX);
+    fifthGroup.append(line);
+    return { angle: angle, line: line, dot: dot };
+  });
+  // the star: one shape with ten corners -- the five points (at the roots) and five inner
+  // corners between them. Its inner corners start at the center, so at first it looks just
+  // like the radii; moving them outward widens the radii into the star.
+  const fifthStar = document.createElementNS(SVG_NS, 'polygon');
+  fifthStar.setAttribute('class', 'fifth-star');
+  let fifthStarInner = 0; // where the inner corners are right now, as a share of the radius
+  fifthGroup.prepend(fifthStar); // first in the group, so it sits under the radii and they stay visible
+  fifthRoots.forEach(r => fifthGroup.append(r.dot)); // dots after the lines, so they sit on top
+  svg.append(fifthGroup);
   grid.box.appendChild(svg);
 
   // the labels. The i is a plain italic letter (look set by .i-letter in return.css).
@@ -135,6 +258,21 @@
   ];
   // the radius draws in the same way as the pieces above
   pieces.push({ el: radius, ms: RADIUS_MS, speed: 'ease-out', length: 0, drawn: false });
+  // the third roots' radii draw in the same way
+  thirdRoots.forEach(r => {
+    r.piece = { el: r.line, ms: THIRD_RADIUS_MS, speed: 'ease-out', length: 0, drawn: false };
+    pieces.push(r.piece);
+  });
+  // and the chords
+  thirdChords.forEach(c => {
+    c.piece = { el: c.line, ms: THIRD_CHORD_MS, speed: 'ease-out', length: 0, drawn: false };
+    pieces.push(c.piece);
+  });
+  // and the fifth roots' radii
+  fifthRoots.forEach(r => {
+    r.piece = { el: r.line, ms: FIFTH_RADIUS_MS, speed: 'ease-out', length: 0, drawn: false };
+    pieces.push(r.piece);
+  });
 
   // works out the origin, the unit and the grid space from the grid as it is right now,
   // and places everything -- runs again whenever the grid is rebuilt (resize, turning the phone)
@@ -222,6 +360,44 @@
       dot.setAttribute('cx', root.x);
       dot.setAttribute('cy', root.y);
     });
+    // third roots: each radius from the center out to its angle, its dot at the end
+    thirdRoots.forEach(r => {
+      const a = r.angle * Math.PI / 180;
+      const endX = originX + Math.cos(a) * unit, endY = originY - Math.sin(a) * unit;
+      r.line.setAttribute('x1', originX);
+      r.line.setAttribute('y1', originY);
+      r.line.setAttribute('x2', endX);
+      r.line.setAttribute('y2', endY);
+      r.piece.length = unit;
+      r.dot.setAttribute('cx', endX);
+      r.dot.setAttribute('cy', endY);
+    });
+    // chords: from one root straight to the next
+    thirdChords.forEach(c => {
+      const a = c.from * Math.PI / 180, b = c.to * Math.PI / 180;
+      const x1 = originX + Math.cos(a) * unit, y1 = originY - Math.sin(a) * unit;
+      const x2 = originX + Math.cos(b) * unit, y2 = originY - Math.sin(b) * unit;
+      c.line.setAttribute('x1', x1);
+      c.line.setAttribute('y1', y1);
+      c.line.setAttribute('x2', x2);
+      c.line.setAttribute('y2', y2);
+      c.piece.length = Math.hypot(x2 - x1, y2 - y1);
+    });
+    placeThirdGroup();
+    // fifth roots: each radius from the center out to its angle, its dot at the end
+    fifthRoots.forEach(r => {
+      const a = r.angle * Math.PI / 180;
+      const endX = originX + Math.cos(a) * unit, endY = originY - Math.sin(a) * unit;
+      r.line.setAttribute('x1', originX);
+      r.line.setAttribute('y1', originY);
+      r.line.setAttribute('x2', endX);
+      r.line.setAttribute('y2', endY);
+      r.piece.length = unit;
+      r.dot.setAttribute('cx', endX);
+      r.dot.setAttribute('cy', endY);
+    });
+    placeFifthStar();
+    placeFifthGroup();
 
     // labels: just past the end of each axis, lined up with it
     // (left/top is the point just past the end; "shift" slides the label outward from
@@ -342,8 +518,236 @@
       placeMover();
       if (f < 1) { requestAnimationFrame(shrinkFrame); return; }
       mover.classList.remove('shown');
+      sixthDone(); // the sixth roots are done: back to the plain circle
     }
     requestAnimationFrame(shrinkFrame);
+  }
+
+  // changes the text in the box below the grid: the old text goes at once, and the new
+  // text fades up over BOX_TEXT_FADE_MS, in the color given
+  function changeBoxText(text, color) {
+    const el = grid.boxText;
+    el.style.transition = 'none';
+    el.style.opacity = 0;
+    el.textContent = text;
+    el.style.color = color;
+    el.getBoundingClientRect(); // makes the browser take the hidden state before the change below
+    el.style.transition = `opacity ${BOX_TEXT_FADE_MS}ms ease`;
+    el.style.opacity = 1;
+  }
+
+  // cross-dissolves the box text: the old text fades out while the new text fades up in
+  // the same spot, over ms. (The two sit stacked on each other -- see .box-swap in return.css.)
+  function crossDissolveBoxText(text, color, ms) {
+    const el = grid.boxText;
+    const swap = document.createElement('span');
+    swap.className = 'box-swap';
+    const oldText = document.createElement('span');
+    const newText = document.createElement('span');
+    oldText.textContent = el.textContent;
+    newText.textContent = text;
+    newText.style.color = color;
+    newText.style.opacity = 0;
+    swap.append(oldText, newText);
+    el.textContent = '';
+    el.append(swap);
+    swap.getBoundingClientRect(); // makes the browser take the starting state before the change below
+    [oldText, newText].forEach(span => span.style.transition = `opacity ${ms}ms ease`);
+    oldText.style.opacity = 0;
+    newText.style.opacity = 1;
+    setTimeout(() => {
+      // tidy up: plain text again (unless another change has already replaced this one)
+      if (swap.parentNode === el) { el.textContent = text; el.style.color = color; }
+    }, ms);
+  }
+
+  // ===== the roots animations: each is handed done(), to call when it's back at the plain circle =====
+
+  // sixth roots: the radius to k = 1, the hexagon built and taken away by the turning line,
+  // and the radius shrinking back into the center (runTurn, turnBackIntoRadius, shrinkRadius above)
+  let sixthDone = () => {};
+  function playSixth(done) {
+    sixthDone = done;
+    drawPiece(pieces[3], () => {
+      dots[1].classList.add('shown');
+      radius.style.opacity = 0;       // the turning line takes the radius's place...
+      mover.classList.add('shown');
+      runTurn(0);                     // ...and starts turning
+    });
+  }
+
+  // third roots: draws all three radii at once (turned by THIRD_ROTATION), showing the
+  // dots when they reach the circle.
+  // (No ending yet: the radii and dots stay, so it doesn't hand back a plain circle.)
+  function playThird(done) {
+    changeBoxText(THIRD_TEXT, THIRD_TEXT_COLOR);
+    // all three radii draw at the same time; each shows its dot as it reaches the circle
+    thirdRoots.forEach(r => drawPiece(r.piece, () => r.dot.classList.add('shown')));
+    // then a rest, then the turn with the text cross-dissolving
+    setTimeout(() => {
+      // the text cross-dissolves to THIRD_TEXT_2 over the last THIRD_TEXT_2_LAST_DEGREES
+      // of the turn (with a linear turn, that share of the degrees = that share of the time)
+      const share = Math.min(THIRD_TEXT_2_LAST_DEGREES / Math.abs(THIRD_TURN_DEGREES), 1);
+      setTimeout(() => crossDissolveBoxText(THIRD_TEXT_2, THIRD_TEXT_COLOR, share * THIRD_TURN_MS),
+                 (1 - share) * THIRD_TURN_MS);
+      turnThird(() => {
+        drawThirdChords(0, () => {
+          // all three chords drawn: the triangle holds while the radii fade out and the
+          // text cross-dissolves to THIRD_TEXT_3...
+          thirdRoots.forEach(r => {
+            r.line.style.transition = `opacity ${THIRD_RADII_FADE_MS}ms ease`;
+            r.line.style.opacity = 0;
+          });
+          crossDissolveBoxText(THIRD_TEXT_3, THIRD_TEXT_COLOR, THIRD_RADII_FADE_MS);
+          // ...then the chords are erased, one by one, while the text fades down,
+          // finishing as the last chord goes
+          setTimeout(() => {
+            const el = grid.boxText;
+            // (linear: fades evenly right to the end, so it's still just visible as the
+            // last bit of chord goes, instead of looking finished early)
+            el.style.transition = `opacity ${thirdChords.length * THIRD_CHORD_ERASE_MS}ms linear`;
+            el.style.opacity = 0;
+            fadeThirdChords(0, done);
+          }, THIRD_HOLD_MS);
+        });
+      });
+    }, THIRD_RADIUS_MS + THIRD_REST_MS);
+  }
+
+  // erases the chords one after another, starting with chord n, then calls next().
+  // The chord vanishes from its start toward its end (its dash slides on past the end, the
+  // drawing trick carried on); its starting dot fades at the same time.
+  function fadeThirdChords(n, next) {
+    if (n >= thirdChords.length) { next(); return; }
+    const c = thirdChords[n];
+    c.line.style.transition = `stroke-dashoffset ${THIRD_CHORD_ERASE_MS}ms ease-out`;
+    c.line.style.strokeDashoffset = -c.piece.length;
+    const dot = thirdRoots.find(r => r.angle % 360 === c.from % 360).dot;
+    dot.style.transition = `opacity ${THIRD_CHORD_ERASE_MS}ms ease`;
+    dot.style.opacity = 0;
+    setTimeout(() => fadeThirdChords(n + 1, next), THIRD_CHORD_ERASE_MS);
+  }
+
+  // draws the chords one after another, starting with chord n, then calls next()
+  function drawThirdChords(n, next) {
+    if (n >= thirdChords.length) { next(); return; }
+    drawPiece(thirdChords[n].piece, () => drawThirdChords(n + 1, next));
+  }
+
+  // turns the three radii (and their dots) by THIRD_TURN_DEGREES over
+  // THIRD_TURN_MS (ease-out), then calls next()
+  function turnThird(next) {
+    const from = thirdTurned;
+    const begin = performance.now();
+    function frame(now) {
+      const f = Math.min((now - begin) / THIRD_TURN_MS, 1);
+      const eased = THIRD_TURN_SPEED === 'linear' ? f : 1 - (1 - f) * (1 - f);
+      thirdTurned = from + THIRD_TURN_DEGREES * eased;
+      placeThirdGroup();
+      if (f < 1) requestAnimationFrame(frame); else next();
+    }
+    requestAnimationFrame(frame);
+  }
+
+  // turns the third-roots group about the center by thirdTurned degrees
+  // (negative on screen, because the screen's y goes down: that makes it counterclockwise)
+  function placeThirdGroup() {
+    if (!center) return;
+    thirdGroup.setAttribute('transform', `rotate(${-thirdTurned} ${center.x} ${center.y})`);
+  }
+
+  // fifth roots: the text fades up, then the radii draw one after another, clockwise, each
+  // showing its dot when it reaches the circle; then the whole figure turns.
+  // (No ending yet: the radii and dots stay, so it doesn't hand back a plain circle.)
+  function playFifth(done) {
+    changeBoxText(FIFTH_TEXT, FIFTH_TEXT_COLOR);
+    function drawOne(n) {
+      if (n >= fifthRoots.length) {
+        // all drawn: turn them, with the text cross-dissolving over the end of the turn
+        // (with a linear turn, that share of the degrees = that share of the time)
+        const share = Math.min(FIFTH_TEXT_2_LAST_DEGREES / Math.abs(FIFTH_TURN_DEGREES), 1);
+        setTimeout(() => crossDissolveBoxText(FIFTH_TEXT_2, FIFTH_TEXT_COLOR, share * FIFTH_TURN_MS),
+                   (1 - share) * FIFTH_TURN_MS);
+        turnFifth(() => growFifthStar(done)); // then the radii widen into a star
+        return;
+      }
+      drawPiece(fifthRoots[n].piece, () => {
+        fifthRoots[n].dot.classList.add('shown');
+        drawOne(n + 1);
+      });
+    }
+    drawOne(0);
+  }
+
+  // places the star's ten corners: points at the roots, inner corners halfway between them
+  // (36 degrees on), fifthStarInner of the way out
+  function placeFifthStar() {
+    if (!center) return;
+    const corners = [];
+    for (let n = 0; n < 5; n++) {
+      [[n * 72, 1], [n * 72 + 36, fifthStarInner]].forEach(([deg, out]) => {
+        const a = deg * Math.PI / 180;
+        corners.push((center.x + Math.cos(a) * out * center.unit) + ',' +
+                     (center.y - Math.sin(a) * out * center.unit));
+      });
+    }
+    fifthStar.setAttribute('points', corners.join(' '));
+  }
+
+  // widens the radii into the star over FIFTH_STAR_MS (ease-out), then calls next()
+  function growFifthStar(next) {
+    fifthStar.style.fill = FIFTH_STAR_COLOR;
+    fifthStar.style.stroke = FIFTH_STAR_COLOR;
+    fifthStar.classList.add('shown'); // the star appears under the radii, hidden by them at first
+    // the radii dissolve from plum to the brighter gold while the star widens,
+    // and the text cross-dissolves to FIFTH_TEXT_3
+    crossDissolveBoxText(FIFTH_TEXT_3, FIFTH_STAR_COLOR, FIFTH_STAR_MS);
+    // the white dots at the star's points fade out as it widens
+    fifthRoots.forEach(r => {
+      r.dot.style.transition = `opacity ${FIFTH_STAR_MS}ms ease`;
+      r.dot.style.opacity = 0;
+    });
+    fifthRoots.forEach(r => {
+      r.line.style.transition = `stroke ${FIFTH_STAR_MS}ms ease`;
+      r.line.style.stroke = FIFTH_RIDGE_COLOR;
+    });
+    const begin = performance.now();
+    function frame(now) {
+      const f = Math.min((now - begin) / FIFTH_STAR_MS, 1);
+      const eased = 1 - (1 - f) * (1 - f); // ease-out
+      fifthStarInner = FIFTH_STAR_INNER * eased;
+      placeFifthStar();
+      if (f < 1) requestAnimationFrame(frame); else next();
+    }
+    requestAnimationFrame(frame);
+  }
+
+  // turns the fifth-roots group about the center by fifthTurned degrees
+  // (negative on screen, because the screen's y goes down: that makes it counterclockwise)
+  function placeFifthGroup() {
+    if (!center) return;
+    fifthGroup.setAttribute('transform', `rotate(${-fifthTurned} ${center.x} ${center.y})`);
+  }
+
+  // turns the fifth-roots figure by FIFTH_TURN_DEGREES over FIFTH_TURN_MS, then calls next()
+  function turnFifth(next) {
+    const from = fifthTurned;
+    const begin = performance.now();
+    function frame(now) {
+      const f = Math.min((now - begin) / FIFTH_TURN_MS, 1);
+      const eased = FIFTH_TURN_SPEED === 'linear' ? f : 1 - (1 - f) * (1 - f);
+      fifthTurned = from + FIFTH_TURN_DEGREES * eased;
+      placeFifthGroup();
+      if (f < 1) requestAnimationFrame(frame); else next();
+    }
+    requestAnimationFrame(frame);
+  }
+
+  // plays the roots animations in ROOTS_ORDER, one after another
+  const ROOTS_ANIMATIONS = { sixth: playSixth, third: playThird, fifth: playFifth };
+  function playRoots(n) {
+    if (n >= ROOTS_ORDER.length) return;
+    ROOTS_ANIMATIONS[ROOTS_ORDER[n]](() => playRoots(n + 1));
   }
 
   // draws one piece, then calls next() when it's done
@@ -381,15 +785,18 @@
 
   place();
   grid.onRedraw(place);
-  setTimeout(() => {
+  if (SKIP_CIRCLE_DRAWING) {
+    // axes and circle fully drawn from the start, labels showing
+    [pieces[0], pieces[1], pieces[2]].forEach(piece => {
+      piece.drawn = true;
+      piece.el.style.strokeDashoffset = 0;
+    });
+    labels.forEach(label => label.el.classList.add('shown'));
+    setTimeout(() => playRoots(0), START_DELAY_MS);
+  } else setTimeout(() => {
     drawPiece(pieces[0], () =>
       drawPiece(pieces[1], () => {
-        drawPiece(pieces[2], () => drawPiece(pieces[3], () => {
-          dots[1].classList.add('shown');
-          radius.style.opacity = 0;       // the turning line takes the radius's place...
-          mover.classList.add('shown');
-          runTurn(0);                     // ...and starts turning
-        }));
+        drawPiece(pieces[2], () => playRoots(0)); // circle drawn: on to the roots animations
         showLabelsAsCircleDraws();
       }));
   }, START_DELAY_MS);
