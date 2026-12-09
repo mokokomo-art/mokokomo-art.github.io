@@ -11,10 +11,9 @@
   pointer-events: none;
 }
 
-/* the axes, the unit circle and the radius: 1px white lines, same as the grid lines */
+/* the axes and the unit circle: 1px white lines, same as the grid lines */
 .axis,
-.unit-circle,
-.radius {
+.unit-circle {
   fill: none;
   stroke: #fff;
   stroke-width: 1;
@@ -28,35 +27,23 @@
   transform-origin: center;
 }
 
-/* labels 1, i, -1, -i -- hidden until the circle reaches them (return.js adds "shown") */
-.root-label {
-  position: absolute;
-  display: flex;
-  align-items: center;
-  gap: 2px;              /* space between a minus sign and what follows it */
-  white-space: nowrap;
-  color: #fff;
-  font-family: Georgia, serif;
-  font-size: 16px;
-  line-height: 1;
+/* the cube's lines (the radii, the turning line, the hexagon sides): 4px wide (four times
+   the other lines). Their color is set in return.js (LOOP_COLORS), a new one each time round. */
+.radius {
+  fill: none;
+  stroke-width: 4;
+}
+
+/* the turning line and the hexagon sides: hidden until their turn (return.js adds "shown") */
+.radius.turning {
   opacity: 0;
 }
 
-.root-label.shown {
+.radius.turning.shown {
   opacity: 1;
 }
 
-/* all four labels: 1, i, -1, -i (twice the original 16px) */
-.root-label.number {
-  font-size: 32px;
-}
-
-/* the i in i and -i: a plain italic letter, white like the numbers */
-.i-letter {
-  font-style: italic;
-}
-
-/* the dots at the roots: white, hidden until the radius reaches the circle (return.js adds "shown") */
+/* the dots at the roots: white, hidden until their turn (return.js adds "shown") */
 .root-dot {
   fill: #fff;
   opacity: 0;
@@ -66,36 +53,27 @@
   opacity: 1;
 }
 
-/* the turning copy of the radius: hidden until it starts turning (return.js adds "shown") */
-.radius.turning {
+/* labels 1, i, -1, -i: hidden until the circle reaches them (return.js adds "shown") */
+.root-label {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 2px;              /* space between a minus sign and what follows it */
+  white-space: nowrap;
+  color: #fff;
+  font-family: Georgia, serif;
+  font-size: 32px;
+  line-height: 1;
   opacity: 0;
 }
 
-.radius.turning.shown {
+.root-label.shown {
   opacity: 1;
 }
 
-/* the radius, the turning line and the hexagon sides: blue, same as the i info buttons,
-   and 4px wide (four times the other lines) */
-.radius {
-  stroke: #5ca2e1;
-  stroke-width: 4;
-}
-
-/* the third roots' radii: plum, same as the name and the menu icon */
-.radius.third-radius {
-  stroke: #6e394d;
-}
-
-/* the box text while it cross-dissolves: old and new text stacked in the same spot
-   (both in the one grid cell), centered, so one can fade out as the other fades up */
-.box-swap {
-  display: inline-grid;
-  justify-items: center;
-}
-
-.box-swap > span {
-  grid-area: 1 / 1;
+/* the i in i and -i: a plain italic letter, white like the numbers */
+.i-letter {
+  font-style: italic;
 }
 
 /* the text in the box below the grid, on this screen only: twice the usual size
@@ -108,24 +86,4 @@
   .content-box p {
     font-size: 42px;
   }
-}
-
-/* the fifth roots' radii: plum, same as the name and the menu icon */
-.radius.fifth-radius {
-  stroke: #6e394d;
-}
-
-/* the fifth roots' star: its color (gold) is set in return.js (FIFTH_STAR_COLOR); the radii
-   sit on top of it. Filled, with a 4px edge, so at the start (inner corners at the center)
-   it's hidden exactly under the radii. Hidden until the radii start widening (return.js adds "shown"). */
-.fifth-star {
-  fill: #e8d7a0;
-  stroke: #e8d7a0;
-  stroke-width: 4;
-  stroke-linejoin: round;
-  opacity: 0;
-}
-
-.fifth-star.shown {
-  opacity: 1;
 }
