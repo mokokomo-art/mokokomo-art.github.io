@@ -87,3 +87,15 @@
     font-size: 42px;
   }
 }
+
+/* the "roots of unity" title line under the grid: twice the usual title size
+   (index.css .grid-title is 16px, and 14px on phones held upright) -- this screen only */
+.grid-title {
+  font-size: 32px;
+}
+
+@media (orientation: portrait) and (max-width: 700px) {
+  .grid-title {
+    font-size: 28px;
+  }
+}

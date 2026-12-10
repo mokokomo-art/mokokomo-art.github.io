@@ -12,3 +12,11 @@
 .grid-dot.shown {
   opacity: 0.8;
 }
+
+/* the splash circle behind a new dot; size, color, growth and fade set by this folder's return.js */
+.grid-splash {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 1; /* behind the dots (2), above the grid lines */
+}
