@@ -143,7 +143,7 @@
     // visit the page shows the next screen in that list, in order, starting over after the last.
     // SWITCH: 0 = each return visit shows the next screen in order; a screen's ID number =
     // always show that screen (also handy for working on one). Set to 2, entangled dots, for now.
-    const DEV_RETURN_SCREEN = 2;
+    const DEV_RETURN_SCREEN = 4;
 
     const redrawFns = []; // each return screen's "draw again" steps (see onRedraw below)
 
@@ -502,7 +502,7 @@
     // title, so the title gets a wider space instead, centered under the grid -- as wide
     // as it can be without going past the right edge of the "this space left
     // intentionally blank" box, or closer than GRID_TITLE_PHONE_MARGIN to the left edge.
-    const GRID_TITLE_GAP = 22;          // space between the bottom of the grid and the title
+    const GRID_TITLE_GAP = 10;          // space between the bottom of the grid and the title
     const GRID_TITLE_PHONE_MARGIN = 20; // phone upright: smallest space left of the title
     function syncGridTitlePosition() {
       const gridTitle = document.querySelector('.grid-title');
