@@ -1,15 +1,15 @@
-// ===== return screen: seal of good practice =====
-// The Seal of Good Practice fades up in the grid, the grid lines inside it are lightened,
-// and colored dots come and go at random grid crossings.
+// ===== return screen: entangled dots =====
+// Grid: colored dots come and go at random grid crossings.
+// Blank box: the Seal of Good Practice fades up (no box text).
 // Moved here from index.html. Listed in arrays/home-returns-array.txt.
 // Everything for this screen sits inside this one block, so its names can never clash
 // with names in index.html or another screen. "grid" is what index.html hands over
 // (see window.homeGrid in index.html).
 (function (grid) {
 
-  const SEAL_IMAGE = grid.folder + 'Seal_of_Good_Practice.svg';
-  // text in the box below the grid
-  const BOX_TEXT = 'this space is no longer intentionally left blank';
+  // ----- the blank box below the grid -----
+  // the image shown in the box (fades up just after the dots start)
+  const BOX_IMAGE = 'home-returns/box-images/Seal_of_Good_Practice.svg';
 
   // title/size/year below come straight from that piece's row in arrays/Art-Array.txt
   // (ID 16, "(yellow and red, yellow and black)"), typed in here by hand
@@ -19,14 +19,9 @@
   // TEMPORARY SWITCH: false = hide the title/year/size under the grid; true = show it
   const SHOW_TITLE = false;
 
-  // how much the grid lines are faded where they cross the seal:
-  // 0 = lines at full strength, 1 = lines hidden completely inside the seal.
-  // The dots are not affected -- they stay on top at full strength.
-  const SEAL_LINE_FADE = 0.7;
-  // the seal (and its line-fading copy) start invisible and fade up just after the dots start
-  const SEAL_OPACITY = 1;           // see-through amount for the seal: 1 = fully solid, 0 = invisible
-  const SEAL_FADE_DELAY_MS = 500;   // wait after the dots start before the fade up begins (1000 = 1 second)
-  const SEAL_FADE_MS = 2000;        // how long the fade up takes (1000 = 1 second)
+  const BOX_IMAGE_OPACITY = 1;          // see-through amount: 1 = fully solid, 0 = invisible
+  const BOX_IMAGE_FADE_DELAY_MS = 500;  // wait after the dots start before the fade up begins (1000 = 1 second)
+  const BOX_IMAGE_FADE_MS = 2000;       // how long the fade up takes (1000 = 1 second)
 
   // ===== grid dots =====
   // grid coordinates: 0,0 = lower-left crossing visible inside the frame.
@@ -132,43 +127,13 @@
   }
 
   // ===== start the screen =====
-  grid.setBoxText(BOX_TEXT);
-
   // dots
   grid.onRedraw(drawDots);
   addRandomDot();
   setInterval(addRandomDot, DOT_INTERVAL_MS);
 
-  // the seal starts invisible, then fades up (see SEAL_OPACITY / SEAL_FADE_DELAY_MS / SEAL_FADE_MS)
-  const seal = grid.image;
-  seal.classList.add('revealed');
-  seal.src = SEAL_IMAGE;
-  seal.style.transition = `opacity ${SEAL_FADE_MS}ms ease`;
-  seal.style.opacity = '0';
-
-  // a second copy of the seal, laid over the grid lines but under the dots (see
-  // .seal-line-cover in this folder's return.css); being partly see-through, it makes the
-  // lines inside the seal lighter by SEAL_LINE_FADE while leaving the lines outside alone
-  const sealCover = document.createElement('img');
-  sealCover.className = 'seal-line-cover';
-  sealCover.src = SEAL_IMAGE;
-  sealCover.alt = '';
-  seal.after(sealCover);
-  // keep the copy exactly on top of the seal -- the seal's box is set by index.html
-  function syncSealCover() {
-    sealCover.style.left = seal.style.left;
-    sealCover.style.top = seal.style.top;
-    sealCover.style.width = seal.style.width;
-    sealCover.style.height = seal.style.height;
-  }
-  syncSealCover();
-  grid.onRedraw(syncSealCover);
-  sealCover.style.transition = `opacity ${SEAL_FADE_MS}ms ease`;
-  // fade the seal and its copy up together, just after the dots have started
-  setTimeout(() => {
-    seal.style.opacity = SEAL_OPACITY;
-    sealCover.style.opacity = SEAL_LINE_FADE;
-  }, SEAL_FADE_DELAY_MS);
+  // the blank box: the image fades up (see BOX_IMAGE at the top)
+  grid.showBoxImage(BOX_IMAGE, BOX_IMAGE_FADE_DELAY_MS, BOX_IMAGE_FADE_MS, BOX_IMAGE_OPACITY);
 
   // title under the grid
   if (SHOW_TITLE) {

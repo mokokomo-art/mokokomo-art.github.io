@@ -336,6 +336,28 @@ body {
   }
 }
 
+/* an image in the blank box (homeGrid.showBoxImage in index.html) -- the box's own
+   default rules, the same for every return screen; the fade is set in index.html.
+   BOX_IMAGE_PADDING (the number in --box-image-padding below): the space kept clear
+   inside the white border, as a percentage of the box -- top and bottom are that
+   percentage of the box's height, left and right that percentage of its width.
+   The image grows as big as it can in the space left, keeping its shape. */
+.content-box {
+  position: relative;            /* so the image below is placed inside this box */
+  --box-image-padding: 5%;       /* BOX_IMAGE_PADDING */
+}
+
+.content-box .box-image {
+  position: absolute;            /* placed by the box's own size, so it never makes the box bigger */
+  top: var(--box-image-padding);
+  left: var(--box-image-padding);
+  width: calc(100% - 2 * var(--box-image-padding));   /* the box, less the padding on both sides */
+  height: calc(100% - 2 * var(--box-image-padding));
+  object-fit: contain;           /* keeps the image's shape, as large as fits in that space */
+  opacity: 0;
+  pointer-events: none;
+}
+
 .content-box.revealed {
   animation: fadeIn 0.75s ease-out forwards;
 }

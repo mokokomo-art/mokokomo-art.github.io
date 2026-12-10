@@ -19,8 +19,8 @@
 // (see window.homeGrid in index.html).
 (function (grid) {
 
-  // text in the box below the grid
-  const BOX_TEXT = 'this space is no longer intentionally left blank';
+  // the image shown in the blank box below the grid (no text)
+  const BOX_IMAGE = 'home-returns/box-images/Seal_of_Good_Practice.svg';
 
   // ----- size and place -----
   // where the vertical axis (x = 0) goes:
@@ -83,7 +83,7 @@
   // rgb(49.5% 62.8% 52.7%); i info button blue, #5ca2e1) made darker, to the same darkness as the plum.
   const LOOP_COLORS = ['#3a4f3f', '#6e394d', '#174b7b'];
 
-  grid.setBoxText(BOX_TEXT);
+  grid.showBoxImage(BOX_IMAGE);
 
   // ===== the drawing: an SVG laid over the whole grid (look set in this folder's return.css) =====
   const SVG_NS = 'http://www.w3.org/2000/svg';

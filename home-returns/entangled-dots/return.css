@@ -1,0 +1,14 @@
+/* ===== return screen: entangled dots ===== */
+
+/* dot placed on a grid crossing; size and position set by this folder's return.js */
+.grid-dot {
+  position: absolute;
+  border-radius: 50%;
+  background: #fff;
+  opacity: 0; /* fades up when return.js adds .shown; fade speed set by DOT_FADE_MS in return.js */
+  z-index: 2;
+}
+
+.grid-dot.shown {
+  opacity: 0.8;
+}

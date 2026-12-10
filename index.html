@@ -142,7 +142,7 @@
     // any art of its own), and is listed in arrays/home-returns-array.txt. On a return
     // visit the page shows the next screen in that list, in order, starting over after the last.
     // SWITCH: 0 = each return visit shows the next screen in order; a screen's ID number =
-    // always show that screen (also handy for working on one). Set to 2, the seal, for now.
+    // always show that screen (also handy for working on one). Set to 2, entangled dots, for now.
     const DEV_RETURN_SCREEN = 2;
 
     const redrawFns = []; // each return screen's "draw again" steps (see onRedraw below)
@@ -152,7 +152,7 @@
     window.homeGrid = {
       box: document.querySelector('.grid-box'),          // the grid; anything added here sits among the lines
       image: document.querySelector('.grid-fade-image'), // the image spot in the middle of the grid
-      boxText: document.querySelector('.reveal-text'),   // the text in the box below the grid
+      boxText: document.querySelector('.reveal-text'),   // the text in the box below the grid (see setBoxText / showBoxImage)
       artImages: GRID_IMAGES, // the small art images the first visit cycles through
       xLines: [],   // vertical lines visible inside the frame, left to right (pixel positions in the grid)
       yLines: [],   // horizontal lines, bottom to top (pixel positions in the grid)
@@ -165,6 +165,23 @@
       setBoxText(text) {
         this.boxText.textContent = text;
         this.boxText.classList.add('revealed');
+      },
+      // put an image in the box below the grid (instead of text), and fade it up.
+      // Its size and margins are the blank box's own rules (.box-image in index.css) --
+      // the grid has no say in them. Each screen picks its own image.
+      // delayMs = wait before the fade up starts, fadeMs = how long the fade up takes,
+      // opacity = how solid it ends up (1 = fully solid). Returns the image, in case the
+      // screen wants to change it later.
+      showBoxImage(src, delayMs = 500, fadeMs = 2000, opacity = 1) {
+        this.boxText.style.display = 'none'; // no text: it would take up room beside the image
+        const img = document.createElement('img');
+        img.className = 'box-image';
+        img.src = src;
+        img.alt = '';
+        img.style.transition = `opacity ${fadeMs}ms ease`;
+        this.boxText.parentElement.appendChild(img);
+        setTimeout(() => { img.style.opacity = opacity; }, delayMs);
+        return img;
       },
       // show a title under the grid (can include html)
       showTitle(html) {

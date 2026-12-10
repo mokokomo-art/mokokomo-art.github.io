@@ -6,15 +6,15 @@
 // (see window.homeGrid in index.html).
 (function (grid) {
 
-  // text in the box below the grid
-  const BOX_TEXT = 'this space is no longer intentionally left blank';
+  // the image shown in the blank box below the grid (no text)
+  const BOX_IMAGE = 'home-returns/box-images/Seal_of_Good_Practice.svg';
   // how long each image shows (1000 = 1 second) -- 667 is the same as the first visit
   const IMAGE_MS = 667;
   // the images: the same list the first visit uses (GRID_IMAGES in index.html),
   // so a new piece only has to be added in one place
   const IMAGES = grid.artImages;
 
-  grid.setBoxText(BOX_TEXT);
+  grid.showBoxImage(BOX_IMAGE);
 
   let index = 0;
   grid.image.src = IMAGES[index];
