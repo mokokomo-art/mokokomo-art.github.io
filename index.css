@@ -266,7 +266,7 @@ body {
 }
 
 .grid-fade-image.revealed {
-  opacity: 0.66;
+  opacity: 1;
 }
 
 /* frame-box: starts full-page size, shrinks down to the grid-defined rectangle
