@@ -143,7 +143,7 @@
     // visit the page shows the next screen in that list, in order, starting over after the last.
     // SWITCH: 0 = each return visit shows the next screen in order; a screen's ID number =
     // always show that screen (also handy for working on one). Set to 2, entangled dots, for now.
-    const DEV_RETURN_SCREEN = 2;
+    const DEV_RETURN_SCREEN = 3;
 
     const redrawFns = []; // each return screen's "draw again" steps (see onRedraw below)
 
@@ -183,6 +183,41 @@
         setTimeout(() => { img.style.opacity = opacity; }, delayMs);
         return img;
       },
+      // ----- the upper area and the upper stage (return screens) -----
+      // UPPER AREA: the outer box at the top of the page. Usually it's where the first-visit
+      //   grid ends up; the title line and the lower area (the white-bordered box) follow
+      //   below its bottom edge.
+      // UPPER STAGE: the inner box inside the upper area, where the screen's animation
+      //   happens (homeGrid.frame). Usually it fills the upper area completely.
+      // A screen can change either, separately for each kind of screen it lists --
+      //   phoneUpright, phoneSideways, computer (computer includes iPads). Any kind left
+      //   out keeps the usual. Call these first thing in return.js.
+      //
+      // setUpperArea: padding from the edges of the screen, in percent of the screen
+      //   (top and bottom: percent of its height; left and right: percent of its width).
+      //   grid.setUpperArea({ phoneUpright: { top: 0, bottom: 65, left: 0, right: 0 } });
+      //   Any side can be in pixels instead, written in quotes with px: top: '36px'
+      //   (36px = the height of the menu bar at the top of the page).
+      //   With its own upper area, a screen's usual grid lines are hidden.
+      setUpperArea(settings) {
+        upperAreaSettings = settings;
+        positionGridBox();
+      },
+      // setUpperStage: two ways to give it, for each kind of screen --
+      //  (a) padding inside the upper area, in percent of the upper area
+      //      (top and bottom: percent of its height; left and right: percent of its width):
+      //        grid.setUpperStage({ phoneUpright: { top: 5, bottom: 5, left: 10, right: 10 } });
+      //  (b) the steady rule: a square, sized as a percent of the screen's SHORT side (the
+      //      same length whichever way a phone is held, so the stage is the same size both
+      //      ways), placed inside the upper area by x and y, in percent of the room left over:
+      //      x: 0 = against the left side, 50 = centered, 100 = against the right side;
+      //      y: 0 = against the top, 50 = centered, 100 = against the bottom.
+      //        grid.setUpperStage({ phoneUpright: { size: 75, x: 65, y: 50 } });
+      //      (if the square is bigger than the upper area, it's cut down to fit)
+      setUpperStage(settings) {
+        upperStageSettings = settings;
+        positionGridBox();
+      },
       // show a title under the grid (can include html)
       showTitle(html) {
         const gridTitle = document.querySelector('.grid-title');
@@ -214,6 +249,20 @@
     // return screens only: makes the grid space taller (downward) by this many grid squares --
     // set from the "Extra Height" column of arrays/home-returns-array.txt (see startReturnScreen)
     let gridSpaceExtraSquares = 0;
+    // return screens only: the screen's own upper area / upper stage, if it set them
+    // (homeGrid.setUpperArea / setUpperStage). null = the usual.
+    let upperAreaSettings = null;
+    let upperStageSettings = null;
+
+    // which kind of screen this is, for a return screen's own upper area / stage settings:
+    // 'phoneUpright', 'phoneSideways', or 'computer' (computers and iPads, either way round).
+    // Sideways phones are told apart from iPads by height: a phone held sideways is
+    // under 600px tall, an iPad held sideways is well over.
+    function screenKind() {
+      if (window.matchMedia('(orientation: portrait) and (max-width: 700px)').matches) return 'phoneUpright';
+      if (window.matchMedia('(orientation: landscape) and (max-height: 600px) and (hover: none) and (pointer: coarse)').matches) return 'phoneSideways';
+      return 'computer';
+    }
 
     function positionGridBox() {
       const a = document.querySelector('.letter-a');
@@ -350,20 +399,73 @@
         // only the vertical lines visible inside the frame count
         GRID_X = GRID_X.filter(x => x <= rightX);
 
-        const finalTop = aTop - grow;
-        const finalLeft = (anchorX + spacing) - grow;
-        const finalBottom = frameBottomAnchor - FRAME_INSET_PX + extraHeight;
+        let finalTop = aTop - grow;
+        let finalLeft = (anchorX + spacing) - grow;
+        let finalBottom = frameBottomAnchor - FRAME_INSET_PX + extraHeight;
+        let finalWidth = (rightX - (anchorX + spacing)) + grow * 2;
+        let finalHeight = finalBottom - finalTop;
+
+        // UPPER AREA (final*): the usual is where the grid ends up (worked out above).
+        // A return screen's own (homeGrid.setUpperArea): padding from the screen's edges,
+        // in percent of the screen. The usual grid lines are then hidden.
+        const kind = screenKind();
+        const area = upperAreaSettings && upperAreaSettings[kind];
+        document.documentElement.classList.toggle('own-grid-space', !!area);
+        if (area) {
+          const homePageTop = homeRect.top + window.scrollY;
+          const W = window.innerWidth, H = window.innerHeight;
+          // each side: a number = percent of the screen; a text like '36px' = pixels
+          const px = (value, total) => typeof value === 'string' && value.endsWith('px')
+            ? parseFloat(value) : (value || 0) / 100 * total;
+          const padLeft = px(area.left, W), padRight = px(area.right, W);
+          const padTop = px(area.top, H), padBottom = px(area.bottom, H);
+          finalLeft = Math.round(padLeft - homeRect.left);
+          finalTop = Math.round(padTop - homePageTop);
+          finalWidth = Math.round(W - padLeft - padRight);
+          finalHeight = Math.round(H - padTop - padBottom);
+          finalBottom = finalTop + finalHeight;
+          // the grid box must reach down at least this far, or it would cut the area off
+          if (gridBox.offsetHeight < finalBottom) gridBox.style.height = finalBottom + 'px';
+        }
+        // UPPER STAGE (stage*): inside the upper area. The usual fills it completely.
+        // A return screen's own (homeGrid.setUpperStage): padding inside the upper area,
+        // in percent of the upper area.
+        const stagePad = upperStageSettings && upperStageSettings[kind];
+        let stageLeft = finalLeft, stageTop = finalTop, stageWidth = finalWidth, stageHeight = finalHeight;
+        if (stagePad && stagePad.size !== undefined) {
+          // (b) the steady rule: a square, a percent of the screen's short side
+          const shortSide = Math.min(window.innerWidth, window.innerHeight);
+          const side = Math.round(Math.min(stagePad.size / 100 * shortSide, finalWidth, finalHeight));
+          const x = stagePad.x !== undefined ? stagePad.x : 50;
+          const y = stagePad.y !== undefined ? stagePad.y : 50;
+          stageWidth = stageHeight = side;
+          stageLeft = Math.round(finalLeft + (finalWidth - side) * x / 100);
+          stageTop = Math.round(finalTop + (finalHeight - side) * y / 100);
+        } else if (stagePad) {
+          // (a) padding inside the upper area
+          stageLeft = Math.round(finalLeft + (stagePad.left || 0) / 100 * finalWidth);
+          stageTop = Math.round(finalTop + (stagePad.top || 0) / 100 * finalHeight);
+          stageWidth = Math.round(finalWidth * (1 - ((stagePad.left || 0) + (stagePad.right || 0)) / 100));
+          stageHeight = Math.round(finalHeight * (1 - ((stagePad.top || 0) + (stagePad.bottom || 0)) / 100));
+        }
+        if (area || stagePad) {
+          // the screen gets invisible helper lines at the usual spacing, inside the stage:
+          // vertical left to right, horizontal bottom to top
+          GRID_X = [];
+          for (let x = stageLeft + spacing; x < stageLeft + stageWidth; x += spacing) GRID_X.push(x);
+          GRID_Y = [];
+          for (let y = stageTop + stageHeight - spacing; y > stageTop; y -= spacing) GRID_Y.push(y);
+        }
         // remembered for the blank box below (syncContentBoxPosition) -- the grid's FINAL bottom,
         // not where the frame happens to be mid-shrink
         gridFinalBottomY = homeRect.top + window.scrollY + finalBottom;
         gridSpacing = spacing;
-        const finalWidth = (rightX - (anchorX + spacing)) + grow * 2;
-        const finalHeight = finalBottom - finalTop;
+        const gridBoxRectResized2 = gridBox.getBoundingClientRect();
 
-        const rightInset = gridBoxRectResized.width - (finalLeft + finalWidth);
-        const bottomInset = gridBoxRectResized.height - (finalTop + finalHeight);
+        const rightInset = gridBoxRectResized2.width - (finalLeft + finalWidth);
+        const bottomInset = gridBoxRectResized2.height - (finalTop + finalHeight);
         const finalClip = `inset(${finalTop}px ${rightInset}px ${bottomInset}px ${finalLeft}px)`;
-        homeGrid.frame = { left: finalLeft, top: finalTop, width: finalWidth, height: finalHeight };
+        homeGrid.frame = { left: stageLeft, top: stageTop, width: stageWidth, height: stageHeight }; // the upper stage
 
         // fade image: box sized/positioned to fit inside the frame with a margin;
         // object-fit: contain (in CSS) lets each image find its own fit within that
@@ -376,10 +478,10 @@
         const IMG_MARGIN = (isReturnVisit && window.innerWidth < NARROW_SCREEN_MAX_PX) ? IMG_MARGIN_NARROW : 24;
         const fadeImage = document.querySelector('.grid-fade-image');
         if (fadeImage) {
-          fadeImage.style.left = (finalLeft + IMG_MARGIN) + 'px';
-          fadeImage.style.top = (finalTop + IMG_MARGIN) + 'px';
-          fadeImage.style.width = (finalWidth - IMG_MARGIN * 2) + 'px';
-          fadeImage.style.height = (finalHeight - IMG_MARGIN * 2) + 'px';
+          fadeImage.style.left = (stageLeft + IMG_MARGIN) + 'px';
+          fadeImage.style.top = (stageTop + IMG_MARGIN) + 'px';
+          fadeImage.style.width = (stageWidth - IMG_MARGIN * 2) + 'px';
+          fadeImage.style.height = (stageHeight - IMG_MARGIN * 2) + 'px';
         }
 
         if (frameBox.dataset.animated === 'true') {
@@ -502,7 +604,7 @@
     // title, so the title gets a wider space instead, centered under the grid -- as wide
     // as it can be without going past the right edge of the "this space left
     // intentionally blank" box, or closer than GRID_TITLE_PHONE_MARGIN to the left edge.
-    const GRID_TITLE_GAP = 10;          // space between the bottom of the grid and the title
+    const GRID_TITLE_GAP = 2;           // space between the bottom of the grid and the title
     const GRID_TITLE_PHONE_MARGIN = 20; // phone upright: smallest space left of the title
     function syncGridTitlePosition() {
       const gridTitle = document.querySelector('.grid-title');
@@ -522,8 +624,9 @@
       if (isPhoneUpright) {
         const contentBox = document.querySelector('.content-box');
         const rightEdge = contentBox.getBoundingClientRect().right; // right side of the blank box
-        const frameRect = frameBox.getBoundingClientRect();
-        const gridCenter = (frameRect.left + frameRect.right) / 2;
+        // centered under the upper stage (the grid image spot sits centered in the stage)
+        const stageRect = fadeImage.getBoundingClientRect();
+        const gridCenter = (stageRect.left + stageRect.right) / 2;
         // half the title's width: whichever side runs out of room first decides
         const half = Math.min(gridCenter - GRID_TITLE_PHONE_MARGIN, rightEdge - gridCenter);
         gridTitle.style.marginLeft = (gridCenter - half) + 'px';
@@ -602,8 +705,6 @@
             gridSpaceExtraSquares = row.extraHeight;
             positionGridBox();
           }
-          showGridLines(row.gridLines);
-
           homeGrid.folder = 'home-returns/' + row.folder + '/';
           const css = document.createElement('link');
           css.rel = 'stylesheet';
@@ -611,6 +712,9 @@
           const loadScript = () => {
             const js = document.createElement('script');
             js.src = homeGrid.folder + 'return.js';
+            // the grid (and blank box) stay hidden until the screen has run, so a screen
+            // that sets its own grid space never shows the usual one first
+            js.onload = js.onerror = () => showGridLines(row.gridLines);
             document.body.appendChild(js);
           };
           css.onload = loadScript;

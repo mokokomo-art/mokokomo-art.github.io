@@ -19,6 +19,22 @@
 // (see window.homeGrid in index.html).
 (function (grid) {
 
+  // ----- this screen's own upper area, on phones -----
+  // padding from the screen's edges, in percent of the screen (see setUpperArea in index.html).
+  // Computers and iPads keep the usual (plus the Extra Height in the array).
+  grid.setUpperArea({
+    // top: '36px' = just below the menu bar (36px tall, style.css)
+    phoneUpright:  { top: '36px', bottom: 65, left: 0, right: 0 },  // full width, down to 35% of the screen
+    phoneSideways: { top: '36px', bottom: 16, left: 0, right: 0 }   // full width, down to 84% of the screen
+  });
+  // the upper stage on phones: a square, 75% of the screen's short side (the same size
+  // upright and sideways), placed right of center (x: 65) to clear the name, centered
+  // up and down (y: 50) -- see setUpperStage in index.html
+  grid.setUpperStage({
+    phoneUpright:  { size: 75, x: 75, y: 50 },
+    phoneSideways: { size: 75, x: 75, y: 50 }
+  });
+
   // the image shown in the blank box below the grid (no text)
   const BOX_IMAGE = 'home-returns/box-images/Seal_of_Good_Practice.svg';
 

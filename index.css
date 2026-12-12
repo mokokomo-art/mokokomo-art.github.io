@@ -419,9 +419,14 @@ html.return-pending .v-line,
 html.no-grid .onkle-line,
 html.no-grid .h-line,
 html.no-grid .h-line-extra,
-html.no-grid .v-line {
+html.no-grid .v-line,
+html.own-grid-space .onkle-line,
+html.own-grid-space .h-line,
+html.own-grid-space .h-line-extra,
+html.own-grid-space .v-line {
   visibility: hidden;
 }
+/* ('own-grid-space': a return screen set its own upper area -- homeGrid.setUpperArea in index.html) */
 
 /* the blank box waits too, since a return screen with a taller grid space moves it down */
 html.return-pending .content-box {

@@ -94,8 +94,22 @@
   font-size: 32px;
 }
 
+/* phones held upright: smaller labels (1, i, -1, -i) and title, so the circle has more room */
 @media (orientation: portrait) and (max-width: 700px) {
+  .root-label {
+    font-size: 20px;
+  }
   .grid-title {
-    font-size: 28px;
+    font-size: 20px;
+  }
+}
+
+/* phones held sideways (same test index.css uses): smaller labels and title too */
+@media (orientation: landscape) and (max-height: 1050px) and (hover: none) and (pointer: coarse) {
+  .root-label {
+    font-size: 20px;
+  }
+  .grid-title {
+    font-size: 20px;
   }
 }
