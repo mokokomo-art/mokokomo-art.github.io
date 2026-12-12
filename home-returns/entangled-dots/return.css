@@ -20,3 +20,11 @@
   pointer-events: none;
   z-index: 1; /* behind the dots (2), above the grid lines */
 }
+
+/* the grid lines, this screen only: 50% see-through (1 = full white, 0 = invisible) */
+.onkle-line,
+.h-line,
+.h-line-extra,
+.v-line {
+  opacity: 0.5;
+}

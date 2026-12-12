@@ -65,7 +65,8 @@
   // the circle's speed pattern: 'linear' = the same speed all the way round;
   // 'ease-out' = fast at first, slowing to a stop (the axes and radii always use ease-out)
   const CIRCLE_SPEED = 'linear';
-  // the title line under the grid: fades up as the circle starts to draw
+  // the title line under the grid: fades up as soon as the x axis (the first thing
+  // drawn) has finished drawing, over TITLE_FADE_MS
   const TITLE_TEXT = 'roots of unity';
   const TITLE_FADE_MS = 1000; // how long the fade up takes (1000 = 1 second)
   const LABEL_FADE_MS = 0;    // each label: 0 = appears all at once; e.g. 300 = fades up over 0.3 second
@@ -490,22 +491,19 @@
   }
 
   // ===== start =====
-  // the title line: put in place now (so the blank box doesn't move later), but invisible
+  // the title line (fades up by itself -- see TITLE_TEXT above)
   grid.showTitle(TITLE_TEXT);
-  const title = document.querySelector('.grid-title');
-  title.style.opacity = '0';
 
   place();
   grid.onRedraw(place);
   setTimeout(() => {
-    drawPiece(xAxisPiece, () =>
+    drawPiece(xAxisPiece, () => {
+      grid.fadeUpTitle(TITLE_FADE_MS); // x axis drawn: the title fades up
       drawPiece(yAxisPiece, () => {
         drawPiece(circlePiece, playRound); // circle drawn: on to the cube
         showLabelsAsCircleDraws();
-        // the title fades up as the circle starts
-        title.style.transition = `opacity ${TITLE_FADE_MS}ms ease`;
-        title.style.opacity = '1';
-      }));
+      });
+    });
   }, START_DELAY_MS);
 
 })(window.homeGrid);

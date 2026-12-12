@@ -11,10 +11,11 @@
 (function (grid) {
 
   // ----- the grid -----
-  // the piece shown in the grid, and its name (from its row in arrays/Art-Array.txt,
-  // ID 16, typed in here by hand)
+  // the piece shown in the grid (ID 16 in arrays/Art-Array.txt), and the words on the title line
   const IMAGE = 'images/images-small/(yellow-red, yellow-black)-small.webp';
-  const TITLE = '(yellow and red, yellow and black)';
+  const TITLE = 'most recent work'; // shown in italics on the title line (the piece is ID 16, "(yellow and red, yellow and black)")
+  // the art appears at once (no fade), so the title fades up straight away, over TITLE_FADE_MS
+  const TITLE_FADE_MS = 1000; // how long the fade up takes (1000 = 1 second)
 
   // ----- the blank box below the grid -----
   const BOX_TEXT = 'this space is no longer intentionally left blank';
@@ -23,6 +24,7 @@
   grid.image.src = IMAGE;
   grid.image.classList.add('revealed');
   grid.showTitle('<span class="piece-name">' + TITLE + '</span>');
+  grid.fadeUpTitle(TITLE_FADE_MS);
   grid.setBoxText(BOX_TEXT);
 
 })(window.homeGrid);

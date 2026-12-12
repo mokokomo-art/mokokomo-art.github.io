@@ -34,30 +34,35 @@ body {
   line-height: 1.1;
 }
 
-/* title shown under the grid only on a repeat visit (the fixed return-visit image) --
-   same font family as the name text above (#text) */
+/* the title line under the grid on the return screens -- the same for every screen:
+   italic, white, sans-serif (same family as the name text above, #text).
+   Size: 20px on computers and iPads, 16px on phones (upright or sideways). */
 .grid-title {
   display: none;
   font-family: sans-serif;
+  font-style: italic;
   color: #fff;
   text-align: center;
-  font-size: 16px;
+  font-size: 20px;
   margin: 0; /* space above is set by JS (GRID_TITLE_GAP in index.html), measured from the grid */
 }
 
+/* (a piece's name inside the title line: same as the rest of the line) */
 .grid-title .piece-name {
   font-style: italic;
-  font-size: 17.6px;
 }
 
-/* phones held upright: smaller text, so the title has a better chance of fitting on one line */
+/* phones held upright */
 @media (orientation: portrait) and (max-width: 700px) {
   .grid-title {
-    font-size: 14px;
+    font-size: 16px;
   }
+}
 
-  .grid-title .piece-name {
-    font-size: 15.4px;
+/* phones held sideways (under 600px tall -- iPads are taller, so they keep 20px) */
+@media (orientation: landscape) and (max-height: 600px) and (hover: none) and (pointer: coarse) {
+  .grid-title {
+    font-size: 16px;
   }
 }
 

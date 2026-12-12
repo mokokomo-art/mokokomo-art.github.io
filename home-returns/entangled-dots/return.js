@@ -11,13 +11,11 @@
   // the image shown in the box (fades up just after the dots start)
   const BOX_IMAGE = 'home-returns/box-images/Seal_of_Good_Practice.svg';
 
-  // title/size/year below come straight from that piece's row in arrays/Art-Array.txt
-  // (ID 16, "(yellow and red, yellow and black)"), typed in here by hand
-  const TITLE = '(yellow and red, yellow and black)';
-  const SIZE = '45" x 26"';
-  const YEAR = '2026';
-  // TEMPORARY SWITCH: false = hide the title/year/size under the grid; true = show it
-  const SHOW_TITLE = false;
+  // ----- the title line under the grid -----
+  // plain text, the same font and sizes as roots of unity's title (this folder's return.css)
+  const TITLE_TEXT = 'entangled dots';
+  // it fades up as soon as the first pair of dots has faded in (DOT_FADE_MS), over TITLE_FADE_MS
+  const TITLE_FADE_MS = 1000; // how long the fade up takes (1000 = 1 second)
 
   const BOX_IMAGE_OPACITY = 1;          // see-through amount: 1 = fully solid, 0 = invisible
   const BOX_IMAGE_FADE_DELAY_MS = 500;  // wait after the dots start before the fade up begins (1000 = 1 second)
@@ -182,10 +180,8 @@
   // the blank box: the image fades up (see BOX_IMAGE at the top)
   grid.showBoxImage(BOX_IMAGE, BOX_IMAGE_FADE_DELAY_MS, BOX_IMAGE_FADE_MS, BOX_IMAGE_OPACITY);
 
-  // title under the grid
-  if (SHOW_TITLE) {
-    const gap = ' '.repeat(4);
-    grid.showTitle('<span class="piece-name">' + TITLE + '</span><br>' + YEAR + gap + SIZE);
-  }
+  // title under the grid: in place now, invisible; fades up once the first pair is in
+  grid.showTitle(TITLE_TEXT);
+  setTimeout(() => grid.fadeUpTitle(TITLE_FADE_MS), DOT_FADE_MS);
 
 })(window.homeGrid);

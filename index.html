@@ -141,9 +141,21 @@
     // Each return screen lives in its own folder in home-returns/ (its code, its look, and
     // any art of its own), and is listed in arrays/home-returns-array.txt. On a return
     // visit the page shows the next screen in that list, in order, starting over after the last.
-    // SWITCH: 0 = each return visit shows the next screen in order; a screen's ID number =
-    // always show that screen (also handy for working on one). Set to 2, entangled dots, for now.
-    const DEV_RETURN_SCREEN = 3;
+    // SWITCH: 0 = use the rule below (RETURN_SCREENS); a screen's ID number = always show
+    // that screen (handy for working on one).
+    const DEV_RETURN_SCREEN = 0;
+
+    // THE RULE: which screens take part (their IDs from arrays/home-returns-array.txt, in
+    // the order they play). The first return visit of a visit to the site picks one of
+    // them at random; each return visit after that shows the next one in this list,
+    // starting over after the last.
+    const RETURN_SCREENS = [2, 3, 4];
+
+    // DEV SWITCH, for looking at the screens: 0 = off (normal); a number = after that many
+    // seconds on a return screen, reload the page, so the rule above moves on to the next
+    // screen by itself -- the screens then play one after another without touching anything.
+    // Set back to 0 before pushing.
+    const DEV_AUTO_NEXT_SECONDS = 10;
 
     const redrawFns = []; // each return screen's "draw again" steps (see onRedraw below)
 
@@ -219,13 +231,24 @@
         positionGridBox();
       },
       // show a title under the grid (can include html)
+      // It's put in place straight away (so the box below never moves) but invisible,
+      // until the screen calls fadeUpTitle (below) at whatever moment suits it.
       showTitle(html) {
         const gridTitle = document.querySelector('.grid-title');
         if (!gridTitle) return;
         gridTitle.innerHTML = html;
         gridTitle.style.display = 'block';
+        gridTitle.style.opacity = '0';
         syncGridTitlePosition();
         redrawFns.push(syncGridTitlePosition);
+      },
+      // fade the title line up, over fadeMs (1000 = 1 second; 0 = appear at once)
+      fadeUpTitle(fadeMs = 1000) {
+        const gridTitle = document.querySelector('.grid-title');
+        if (!gridTitle) return;
+        gridTitle.offsetHeight; // (makes the browser register the invisible start, so the fade plays)
+        gridTitle.style.transition = `opacity ${fadeMs}ms ease`;
+        gridTitle.style.opacity = '1';
       }
     };
 
@@ -391,6 +414,10 @@
         // bottom edge stops just above the 11th horizontal line (the last of the 5 below "e")
         const FRAME_INSET_PX = 4;
         const grow = spacing - FRAME_INSET_PX;
+        // return screens only: the upper area is this many pixels shorter, taken off the
+        // bottom (the first visit is unchanged)
+        const RETURN_TRIM_BOTTOM_PX = 4;
+        const isReturn = document.documentElement.classList.contains('skip-intro');
 
         // rightmost vertical line whose frame edge (the line + grow) still stays inside the box's edge
         const boxRightX = contentBoxEl.getBoundingClientRect().right - homeRect.left;
@@ -401,7 +428,7 @@
 
         let finalTop = aTop - grow;
         let finalLeft = (anchorX + spacing) - grow;
-        let finalBottom = frameBottomAnchor - FRAME_INSET_PX + extraHeight;
+        let finalBottom = frameBottomAnchor - FRAME_INSET_PX + extraHeight - (isReturn ? RETURN_TRIM_BOTTOM_PX : 0);
         let finalWidth = (rightX - (anchorX + spacing)) + grow * 2;
         let finalHeight = finalBottom - finalTop;
 
@@ -604,7 +631,7 @@
     // title, so the title gets a wider space instead, centered under the grid -- as wide
     // as it can be without going past the right edge of the "this space left
     // intentionally blank" box, or closer than GRID_TITLE_PHONE_MARGIN to the left edge.
-    const GRID_TITLE_GAP = 2;           // space between the bottom of the grid and the title
+    const GRID_TITLE_GAP = 8;           // space between the bottom of the grid and the title
     const GRID_TITLE_PHONE_MARGIN = 20; // phone upright: smallest space left of the title
     function syncGridTitlePosition() {
       const gridTitle = document.querySelector('.grid-title');
@@ -694,10 +721,15 @@
           if (DEV_RETURN_SCREEN) {
             row = rows.find(r => r.id === String(DEV_RETURN_SCREEN));
           } else {
-            // which one is next is remembered in this browser, even after it's closed
-            const next = parseInt(localStorage.getItem('homeReturnNext'), 10) || 0;
-            row = rows[next % rows.length];
-            localStorage.setItem('homeReturnNext', String((next + 1) % rows.length));
+            // the rule (RETURN_SCREENS above): only the listed screens, in that order;
+            // where to start is picked at random once per visit to the site (this browser
+            // tab's session), then each return visit moves one along, starting over after the last
+            const group = RETURN_SCREENS.map(id => rows.find(r => r.id === String(id))).filter(Boolean);
+            const list = group.length ? group : rows;
+            let next = parseInt(sessionStorage.getItem('homeReturnNext'), 10);
+            if (isNaN(next)) next = Math.floor(Math.random() * list.length);
+            row = list[next % list.length];
+            sessionStorage.setItem('homeReturnNext', String((next + 1) % list.length));
           }
           if (!row) { showGridLines(true); return; }
           // a taller grid space: work the grid out again before anything is shown
@@ -714,7 +746,11 @@
             js.src = homeGrid.folder + 'return.js';
             // the grid (and blank box) stay hidden until the screen has run, so a screen
             // that sets its own grid space never shows the usual one first
-            js.onload = js.onerror = () => showGridLines(row.gridLines);
+            js.onload = js.onerror = () => {
+              showGridLines(row.gridLines);
+              // dev only: move on to the next screen by itself (see DEV_AUTO_NEXT_SECONDS)
+              if (DEV_AUTO_NEXT_SECONDS > 0) setTimeout(() => location.reload(), DEV_AUTO_NEXT_SECONDS * 1000);
+            };
             document.body.appendChild(js);
           };
           css.onload = loadScript;

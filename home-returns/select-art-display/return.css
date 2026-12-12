@@ -1,3 +1,17 @@
-/* ===== return screen: select art display =====
-   Nothing of its own yet -- the image, title line and box text use the shared
-   styles in index.css. */
+/* ===== return screen: select art display ===== */
+
+/* the art sits on top of the grid lines (they'd otherwise cross over it), fully solid
+   (index.css shows it at 66% on the first visit) */
+.grid-fade-image,
+.grid-fade-image.revealed {
+  z-index: 1;
+  opacity: 1;
+}
+
+/* the grid lines, this screen only: 50% see-through (1 = full white, 0 = invisible) */
+.onkle-line,
+.h-line,
+.h-line-extra,
+.v-line {
+  opacity: 0.25;
+}

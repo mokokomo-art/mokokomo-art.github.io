@@ -88,28 +88,17 @@
   }
 }
 
-/* the "roots of unity" title line under the grid: twice the usual title size
-   (index.css .grid-title is 16px, and 14px on phones held upright) -- this screen only */
-.grid-title {
-  font-size: 32px;
-}
-
-/* phones held upright: smaller labels (1, i, -1, -i) and title, so the circle has more room */
+/* phones held upright: smaller labels (1, i, -1, -i), so the circle has more room
+   (the title line's look is shared by every screen: .grid-title in index.css) */
 @media (orientation: portrait) and (max-width: 700px) {
   .root-label {
     font-size: 20px;
   }
-  .grid-title {
-    font-size: 20px;
-  }
 }
 
-/* phones held sideways (same test index.css uses): smaller labels and title too */
+/* phones held sideways: smaller labels too */
 @media (orientation: landscape) and (max-height: 1050px) and (hover: none) and (pointer: coarse) {
   .root-label {
-    font-size: 20px;
-  }
-  .grid-title {
     font-size: 20px;
   }
 }
