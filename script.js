@@ -97,7 +97,9 @@ window.menuReady = fetch('arrays/menu-array.txt')
         // "you are here" on the homepage, "you can go there again" everywhere else
         const onHomePage = /(^|\/)(index\.html)?$/.test(window.location.pathname);
         if (name === 'home') {
-          const secondLine = onHomePage ? '(you are here)' : '(you can go there again)';
+          // (a return screen can set its own line instead: window.homeMenuNote, from the
+          //  Menu Note column of arrays/home-returns-array.txt -- blank = no change)
+          const secondLine = onHomePage ? (window.homeMenuNote || '(you are here)') : '(you can go there again)';
           a.innerHTML = `home<span class="drawer-small">${secondLine}</span>`;
         }
         const href = buildDrawerHref(action, value);

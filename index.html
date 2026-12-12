@@ -14,8 +14,19 @@
     // Flip back to false when done testing.
     const DEV_ALWAYS_PLAY_INTRO = false;
 
+    // RELOADING (the browser's reload button) shows the same thing again: if the last thing
+    // shown on this page was the intro, the intro plays again; if it was a return screen,
+    // the same screen shows again. Only arriving from another page (or a new visit) moves on.
+    // homeLastView remembers what was shown last: 'intro' or 'return:<screen ID>'.
+    // (The DEV_AUTO_NEXT_SECONDS loop marks its own reloads with 'devAutoNext', so they
+    // count as arriving, not reloading.)
+    const navEntry = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+    window.homeIsReload = !!navEntry && navEntry.type === 'reload' && !sessionStorage.getItem('devAutoNext');
+    sessionStorage.removeItem('devAutoNext');
+    const replayIntro = window.homeIsReload && sessionStorage.getItem('homeLastView') === 'intro';
+
     // set before body renders, so a repeat visit this session never paints the intro at all
-    if (!DEV_ALWAYS_PLAY_INTRO && sessionStorage.getItem('introPlayed')) {
+    if (!DEV_ALWAYS_PLAY_INTRO && sessionStorage.getItem('introPlayed') && !replayIntro) {
       document.documentElement.classList.add('skip-intro');
       // grid lines stay hidden until the return screen is picked, since some screens
       // have no grid -- this way the lines never flash up first (see startReturnScreen)
@@ -675,6 +686,7 @@
       if (frameBoxEl) frameBoxEl.dataset.animated = 'true';
     } else {
       sessionStorage.setItem('introPlayed', '1');
+      sessionStorage.setItem('homeLastView', 'intro');
     }
 
     positionGridBox();
@@ -707,20 +719,28 @@
           // one row per screen: ID, Name, Folder, Grid, Extra Height -- tab-separated, first row is the header.
           // Grid: yes = show the grid lines, no = no grid lines (blank also means yes)
           // Extra Height: make the grid space taller, downward, by this many grid squares (blank = 0)
+          // Menu Note: the small line under "home" in the menu while this screen shows
+          //   (blank = the usual "(you are here)")
           const rows = text.split(/\r?\n/).slice(1)
             .filter(line => line.trim())
             .map(line => {
-              const [id, name, folder, gridLines, extraHeight] = line.split('\t');
+              const [id, name, folder, gridLines, extraHeight, menuNote] = line.split('\t');
               return { id: id.trim(), name: name.trim(), folder: folder.trim(),
                        gridLines: (gridLines || '').trim().toLowerCase() !== 'no',
-                       extraHeight: parseFloat(extraHeight) || 0 };
+                       extraHeight: parseFloat(extraHeight) || 0,
+                       menuNote: (menuNote || '').trim() };
             });
           if (!rows.length) { showGridLines(true); return; }
 
           let row;
+          const lastView = sessionStorage.getItem('homeLastView') || '';
           if (DEV_RETURN_SCREEN) {
             row = rows.find(r => r.id === String(DEV_RETURN_SCREEN));
-          } else {
+          } else if (window.homeIsReload && lastView.startsWith('return:')) {
+            // a reload: the same screen as last time (see RELOADING at the top of this file)
+            row = rows.find(r => r.id === lastView.slice('return:'.length));
+          }
+          if (!row && !DEV_RETURN_SCREEN) {
             // the rule (RETURN_SCREENS above): only the listed screens, in that order;
             // where to start is picked at random once per visit to the site (this browser
             // tab's session), then each return visit moves one along, starting over after the last
@@ -732,6 +752,14 @@
             sessionStorage.setItem('homeReturnNext', String((next + 1) % list.length));
           }
           if (!row) { showGridLines(true); return; }
+          sessionStorage.setItem('homeLastView', 'return:' + row.id); // (for a reload)
+          // the small line under "home" in the menu: this screen's Menu Note, if it has one
+          // (script.js reads window.homeMenuNote if it builds the menu after this; if the
+          // menu is already built, change it here)
+          if (row.menuNote) {
+            window.homeMenuNote = row.menuNote;
+            document.querySelectorAll('#drawer .drawer-small').forEach(el => { el.textContent = row.menuNote; });
+          }
           // a taller grid space: work the grid out again before anything is shown
           if (row.extraHeight) {
             gridSpaceExtraSquares = row.extraHeight;
@@ -749,7 +777,10 @@
             js.onload = js.onerror = () => {
               showGridLines(row.gridLines);
               // dev only: move on to the next screen by itself (see DEV_AUTO_NEXT_SECONDS)
-              if (DEV_AUTO_NEXT_SECONDS > 0) setTimeout(() => location.reload(), DEV_AUTO_NEXT_SECONDS * 1000);
+              if (DEV_AUTO_NEXT_SECONDS > 0) setTimeout(() => {
+                sessionStorage.setItem('devAutoNext', '1'); // (counts as arriving, so the next screen shows)
+                location.reload();
+              }, DEV_AUTO_NEXT_SECONDS * 1000);
             };
             document.body.appendChild(js);
           };
