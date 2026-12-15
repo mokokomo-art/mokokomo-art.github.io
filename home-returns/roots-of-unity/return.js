@@ -16,8 +16,9 @@
 //      - a pause, then round again.
 // Everything for this screen sits inside this one block, so its names can never clash
 // with names in index.html or another screen. "grid" is what index.html hands over
-// (see window.homeGrid in index.html).
-(function (grid) {
+// (see window.homeGrid in index.html), along with timers that stop when this screen's
+// turn is over. index.html runs this block afresh at the start of each turn.
+window.homeScreen = function (grid, setTimeout, setInterval, requestAnimationFrame) {
 
   // ----- this screen's own upper area, on phones -----
   // padding from the screen's edges, in percent of the screen (see setUpperArea in index.html).
@@ -34,9 +35,6 @@
     phoneUpright:  { size: 75, x: 75, y: 50 },
     phoneSideways: { size: 75, x: 75, y: 50 }
   });
-
-  // the image shown in the blank box below the grid (no text)
-  const BOX_IMAGE = 'home-returns/box-images/Seal_of_Good_Practice.svg';
 
   // ----- size and place -----
   // where the vertical axis (x = 0) goes:
@@ -57,37 +55,44 @@
   const LABEL_GAP_PX = 4;
   const DOT_SIZE_PX = 3;    // the white dot at each root (3 = 6px across)
 
+  // ----- overall speed -----
+  // how long one whole turn takes, in seconds: the opening plus one cube. Every timing below
+  // is sped up or slowed down by the same proportion (PACE) to fit.
+  // At their original speed (the numbers below, as written) it all adds up to 17.05 seconds.
+  const TURN_SECONDS = 10;
+  const PACE = TURN_SECONDS / 17.05;
+
   // ----- the opening (1000 = 1 second) -----
-  const START_DELAY_MS = 300; // wait after the page appears before the x axis starts
-  const X_AXIS_MS = 1000;     // x axis draws left to right
-  const Y_AXIS_MS = 1000;     // y axis draws top to bottom
-  const CIRCLE_MS = 4000;     // circle draws counterclockwise, starting at (1, 0)
+  const START_DELAY_MS = 300 * PACE; // wait after the page appears before the x axis starts
+  const X_AXIS_MS = 1000 * PACE;     // x axis draws left to right
+  const Y_AXIS_MS = 1000 * PACE;     // y axis draws top to bottom
+  const CIRCLE_MS = 4000 * PACE;     // circle draws counterclockwise, starting at (1, 0)
   // the circle's speed pattern: 'linear' = the same speed all the way round;
   // 'ease-out' = fast at first, slowing to a stop (the axes and radii always use ease-out)
   const CIRCLE_SPEED = 'linear';
   // the title line under the grid: fades up as soon as the x axis (the first thing
   // drawn) has finished drawing, over TITLE_FADE_MS
-  const TITLE_TEXT = 'roots of unity';
+  const TITLE_TEXT = '&nbsp;'; // blank (an empty space, so the box below keeps its place)
   const TITLE_FADE_MS = 1000; // how long the fade up takes (1000 = 1 second)
   const LABEL_FADE_MS = 0;    // each label: 0 = appears all at once; e.g. 300 = fades up over 0.3 second
 
   // ----- the cube being built -----
-  const THIRD_RADIUS_MS = 1000; // the three third-roots radii draw out, all at once
-  const THIRD_REST_MS = 250;    // the beat after them, before the sixth-roots radius starts
-  const RADIUS_MS = 1000;       // the sixth-roots radius draws out to k = 1
-  const TURN_MS_PER_60 = 500;   // turning speed: time for each 60 degrees (a 120 degree turn takes twice this)
+  const THIRD_RADIUS_MS = 1000 * PACE; // the three third-roots radii draw out, all at once
+  const THIRD_REST_MS = 250 * PACE;    // the beat after them, before the sixth-roots radius starts
+  const RADIUS_MS = 1000 * PACE;       // the sixth-roots radius draws out to k = 1
+  const TURN_MS_PER_60 = 500 * PACE;   // turning speed: time for each 60 degrees (a 120 degree turn takes twice this)
   // the parts of the axes inside the circle fade down to this opacity, at an even speed,
   // from when the three radii start to draw until the hexagon is complete.
   // 1 = no fade, 0 = gone inside the circle. The parts outside the circle stay at full strength.
   const AXIS_INSIDE_OPACITY = 0;
 
   // ----- the cube coming apart -----
-  const CUBE_PAUSE_MS = 500;    // once the cube is complete, wait this long...
+  const CUBE_PAUSE_MS = 500 * PACE;    // once the cube is complete, wait this long...
   // ...then all six sides of the hexagon pull back, at the same time, into the ends of
   // the three radii, over this long; then the three radii pull back into the center,
   // over the same time. (While this happens, the axes inside the circle fade back in to
   // full strength and the white dots fade out, at an even speed, finishing as the radii are gone.)
-  const CUBE_SIDES_IN_MS = 1000;
+  const CUBE_SIDES_IN_MS = 1000 * PACE;
   // the speed pattern: 'ease-in' = the sides start slowly and speed up, then the radii carry
   // on at that same speed and slow down into the center (one continuous motion);
   // 'linear' = an even speed for both
@@ -97,14 +102,14 @@
   // true = once the cube has come apart, wait LOOP_PAUSE_MS, then build it again, over and
   // over (the opening is drawn only once, at the start). false = once and stop.
   const LOOP = true;
-  const LOOP_PAUSE_MS = 500;
+  const LOOP_PAUSE_MS = 500 * PACE;
+  // (how many cubes in a turn: the Cycles column in arrays/home-returns-array.txt)
   // the cube's line color, a new one each time round, in this order, then back to the first:
   // green, plum (the name), blue. The green and blue are the site's ($ price button green,
   // rgb(49.5% 62.8% 52.7%); i info button blue, #5ca2e1) made darker, to the same darkness as the plum.
   // (green changed 2026-12-10 to #577767, the same green as the entangled dots -- halfway between #3a4f3f and #749e8e)
-  const LOOP_COLORS = ['#577767', '#6e394d', '#174b7b'];
-
-  grid.showBoxImage(BOX_IMAGE);
+  // (2026-12-15: blue only. All three colors were ['#577767', '#6e394d', '#174b7b'])
+  const LOOP_COLORS = ['#174b7b'];
 
   // ===== the drawing: an SVG laid over the whole grid (look set in this folder's return.css) =====
   const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -394,7 +399,13 @@
       runTurn(0, () =>                // ...and turns round, building the hexagon
         takeCubeApart(() => {
           if (!LOOP) return;
-          setTimeout(() => { loopCount++; resetForNextRound(); playRound(); }, LOOP_PAUSE_MS);
+          setTimeout(() => {
+            loopCount++;
+            // enough cubes for this turn: the next screen takes over (see cycleDone in index.html)
+            if (grid.cycleDone()) return;
+            resetForNextRound();
+            playRound();
+          }, LOOP_PAUSE_MS);
         }));
     }), THIRD_RADIUS_MS + THIRD_REST_MS);
   }
@@ -506,4 +517,4 @@
     });
   }, START_DELAY_MS);
 
-})(window.homeGrid);
+};

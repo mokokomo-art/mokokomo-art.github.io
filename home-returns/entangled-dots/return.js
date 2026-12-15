@@ -1,25 +1,17 @@
 // ===== return screen: entangled dots =====
 // Grid: colored dots come and go in pairs at random grid crossings.
-// Blank box: the Seal of Good Practice fades up (no box text).
 // Moved here from index.html. Listed in arrays/home-returns-array.txt.
 // Everything for this screen sits inside this one block, so its names can never clash
 // with names in index.html or another screen. "grid" is what index.html hands over
-// (see window.homeGrid in index.html).
-(function (grid) {
-
-  // ----- the blank box below the grid -----
-  // the image shown in the box (fades up just after the dots start)
-  const BOX_IMAGE = 'home-returns/box-images/Seal_of_Good_Practice.svg';
+// (see window.homeGrid in index.html), along with timers that stop when this screen's
+// turn is over. index.html runs this block afresh at the start of each turn.
+window.homeScreen = function (grid, setTimeout, setInterval, requestAnimationFrame) {
 
   // ----- the title line under the grid -----
   // plain text, the same font and sizes as roots of unity's title (this folder's return.css)
-  const TITLE_TEXT = 'entangled dots';
+  const TITLE_TEXT = '&nbsp;'; // blank (an empty space, so the box below keeps its place)
   // it fades up as soon as the first pair of dots has faded in (DOT_FADE_MS), over TITLE_FADE_MS
   const TITLE_FADE_MS = 1000; // how long the fade up takes (1000 = 1 second)
-
-  const BOX_IMAGE_OPACITY = 1;          // see-through amount: 1 = fully solid, 0 = invisible
-  const BOX_IMAGE_FADE_DELAY_MS = 500;  // wait after the dots start before the fade up begins (1000 = 1 second)
-  const BOX_IMAGE_FADE_MS = 2000;       // how long the fade up takes (1000 = 1 second)
 
   // ===== grid dots =====
   // grid coordinates: 0,0 = lower-left crossing visible inside the frame.
@@ -46,8 +38,8 @@
   // then shrinks back down behind the dot. The next pair waits until both splashes have
   // finished, plus SPLASH_PAUSE_MS.
   const SPLASH_GROW = 4;           // how big it gets: 2 = twice the dot's size
-  const SPLASH_GROW_MS = 750;      // how long the growing takes (1000 = 1 second)
-  const SPLASH_SHRINK_MS = 1500;   // how long the shrinking back takes
+  const SPLASH_GROW_MS = 600;      // how long the growing takes (1000 = 1 second)
+  const SPLASH_SHRINK_MS = 800;    // how long the shrinking back takes
   const SPLASH_OPACITY = 0.2;      // how faint: 1 = solid, 0 = invisible
   const SPLASH_PAUSE_MS = 0;       // extra wait after the splash, before the next pair
   let pairCount = 0;            // how many pairs have been added so far
@@ -171,17 +163,17 @@
   // dots
   grid.onRedraw(drawDots);
   // each pair, then wait for its splashes to finish (plus SPLASH_PAUSE_MS), then the next pair
+  // -- until this turn's number of pairs is reached (the Cycles column in
+  // arrays/home-returns-array.txt); then the last pair stays while the screen fades out
   function nextPair() {
     addDotPair();
-    setTimeout(nextPair, SPLASH_GROW_MS + SPLASH_SHRINK_MS + SPLASH_PAUSE_MS);
+    setTimeout(() => { if (!grid.cycleDone()) nextPair(); },
+               SPLASH_GROW_MS + SPLASH_SHRINK_MS + SPLASH_PAUSE_MS);
   }
   nextPair();
-
-  // the blank box: the image fades up (see BOX_IMAGE at the top)
-  grid.showBoxImage(BOX_IMAGE, BOX_IMAGE_FADE_DELAY_MS, BOX_IMAGE_FADE_MS, BOX_IMAGE_OPACITY);
 
   // title under the grid: in place now, invisible; fades up once the first pair is in
   grid.showTitle(TITLE_TEXT);
   setTimeout(() => grid.fadeUpTitle(TITLE_FADE_MS), DOT_FADE_MS);
 
-})(window.homeGrid);
+};

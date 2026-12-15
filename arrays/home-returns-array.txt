@@ -1,5 +1,5 @@
-ID	Name	Folder	Grid	Extra Height	Menu Note
-1	mk art display	mk-art-display	yes		
-2	entangled dots	entangled-dots	yes		
-3	roots of unity	roots-of-unity	no	2	
-4	select art display	select-art-display	yes		
+ID	Name	Folder	Grid	Extra Height	Menu Note	Seconds	Cycles
+1	mk art display	mk-art-display	yes			10	
+2	entangled dots	entangled-dots	yes				9
+3	roots of unity	roots-of-unity	no	2			1
+4	select art display	select-art-display	yes			4	

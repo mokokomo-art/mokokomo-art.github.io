@@ -14,15 +14,11 @@
     // Flip back to false when done testing.
     const DEV_ALWAYS_PLAY_INTRO = false;
 
-    // RELOADING (the browser's reload button) shows the same thing again: if the last thing
-    // shown on this page was the intro, the intro plays again; if it was a return screen,
-    // the same screen shows again. Only arriving from another page (or a new visit) moves on.
-    // homeLastView remembers what was shown last: 'intro' or 'return:<screen ID>'.
-    // (The DEV_AUTO_NEXT_SECONDS loop marks its own reloads with 'devAutoNext', so they
-    // count as arriving, not reloading.)
+    // RELOADING (the browser's reload button): if the last thing shown on this page was the
+    // intro, the intro plays again; otherwise the return sequence starts over.
+    // homeLastView remembers what was shown last: 'intro' or 'return'.
     const navEntry = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
-    window.homeIsReload = !!navEntry && navEntry.type === 'reload' && !sessionStorage.getItem('devAutoNext');
-    sessionStorage.removeItem('devAutoNext');
+    window.homeIsReload = !!navEntry && navEntry.type === 'reload';
     const replayIntro = window.homeIsReload && sessionStorage.getItem('homeLastView') === 'intro';
 
     // set before body renders, so a repeat visit this session never paints the intro at all
@@ -148,25 +144,28 @@
     let gridImageIndex = 0;
     let gridImageCycleStarted = false;
 
-    // ===== return visits: a different screen in the grid and the blank box each time =====
+    // ===== return visits: one sequence of animations, playing one after another =====
     // Each return screen lives in its own folder in home-returns/ (its code, its look, and
     // any art of its own), and is listed in arrays/home-returns-array.txt. On a return
-    // visit the page shows the next screen in that list, in order, starting over after the last.
-    // SWITCH: 0 = use the rule below (RETURN_SCREENS); a screen's ID number = always show
-    // that screen (handy for working on one).
-    const DEV_RETURN_SCREEN = 0;
-
-    // THE RULE: which screens take part (their IDs from arrays/home-returns-array.txt, in
-    // the order they play). The first return visit of a visit to the site picks one of
-    // them at random; each return visit after that shows the next one in this list,
-    // starting over after the last.
+    // visit the page plays the screens listed here, one after the other, then starts over.
+    //
+    // RETURN_SCREENS: which screens play (their IDs from arrays/home-returns-array.txt), in
+    // the order they play. Just one ID = that screen alone, never ending (handy for working
+    // on one).
+    // How long each one stays: the Seconds or Cycles column in arrays/home-returns-array.txt.
+    // Seconds = that long. Cycles = until it has repeated itself that many times (entangled
+    // dots: pairs of dots; roots of unity: cubes). Use one or the other; Cycles wins if both.
     const RETURN_SCREENS = [2, 3, 4];
 
-    // DEV SWITCH, for looking at the screens: 0 = off (normal); a number = after that many
-    // seconds on a return screen, reload the page, so the rule above moves on to the next
-    // screen by itself -- the screens then play one after another without touching anything.
-    // Set back to 0 before pushing.
-    const DEV_AUTO_NEXT_SECONDS = 0;
+    // between two screens: the old one fades out over this long, then the new one fades in
+    // over the same time (1000 = 1 second; 0 = no fade, a straight cut)
+    const SEQUENCE_FADE_MS = 800;
+    // the upper area stays empty this long between the fade out and the fade in (1000 = 1 second)
+    const SEQUENCE_PAUSE_MS = 0;
+
+    // the image in the box below the grid: it fades up once, at the start, and stays there
+    // the whole time, whichever screen is playing
+    const SEQUENCE_BOX_IMAGE = 'home-returns/box-images/Seal_of_Good_Practice.svg';
 
     const redrawFns = []; // each return screen's "draw again" steps (see onRedraw below)
 
@@ -182,6 +181,10 @@
       spacing: 0,   // the distance between two grid lines, in pixels
       frame: null,  // the "grid space": the visible part of the grid, { left, top, width, height }
       folder: '',   // this screen's own folder, e.g. 'home-returns/roots-of-unity/'
+      // a screen that repeats itself calls this each time it finishes a full cycle.
+      // Answer: true = its turn is over, so it should stop; false = it has more cycles to
+      // go (or it's playing alone, or has a time limit), so it should carry on with another
+      cycleDone() { return endTurnAfterCycle(); },
       // run fn again every time the grid is rebuilt (page load, resize, turning the phone)
       onRedraw(fn) { redrawFns.push(fn); },
       // put text in the box below the grid, and show it
@@ -287,6 +290,10 @@
     // (homeGrid.setUpperArea / setUpperStage). null = the usual.
     let upperAreaSettings = null;
     let upperStageSettings = null;
+    // return sequence only: every screen that takes part, { extraHeight, area } for each, so
+    // the box below the grid can stay in one place -- below the lowest of them (see sequenceBottomY)
+    let sequenceSpaces = [];
+    let sequenceBottomY = null; // how far down the lowest screen reaches (page position)
 
     // which kind of screen this is, for a return screen's own upper area / stage settings:
     // 'phoneUpright', 'phoneSideways', or 'computer' (computers and iPads, either way round).
@@ -497,6 +504,16 @@
         // remembered for the blank box below (syncContentBoxPosition) -- the grid's FINAL bottom,
         // not where the frame happens to be mid-shrink
         gridFinalBottomY = homeRect.top + window.scrollY + finalBottom;
+        // the same for every screen in the return sequence; the lowest one counts for the box
+        if (sequenceSpaces.length) {
+          const usualBottom = homeRect.top + window.scrollY + frameBottomAnchor - FRAME_INSET_PX - RETURN_TRIM_BOTTOM_PX;
+          sequenceBottomY = Math.max(...sequenceSpaces.map(screen => {
+            const own = screen.area && screen.area[kind];
+            if (!own) return usualBottom + screen.extraHeight * spacing;
+            const bottom = own.bottom || 0; // a number = percent of the screen; '36px' = pixels
+            return window.innerHeight - (typeof bottom === 'string' ? parseFloat(bottom) : bottom / 100 * window.innerHeight);
+          }));
+        }
         gridSpacing = spacing;
         const gridBoxRectResized2 = gridBox.getBoundingClientRect();
 
@@ -592,6 +609,8 @@
       if (gridTitle && getComputedStyle(gridTitle).display !== 'none') {
         from = Math.max(from, gridTitle.getBoundingClientRect().bottom + window.scrollY);
       }
+      // return sequence: the box stays where the lowest screen needs it
+      if (sequenceBottomY !== null) from += sequenceBottomY - gridFinalBottomY;
       // where the box would sit with no top margin, then add whatever margin gets it to the right spot
       contentBox.style.marginTop = '0px';
       const naturalTop = contentBox.getBoundingClientRect().top + window.scrollY;
@@ -704,91 +723,181 @@
       startReturnScreen();
     }
 
-    // reads arrays/home-returns-array.txt, picks the next screen in order, and loads that
-    // screen's return.css, then its return.js (after the css, so nothing shows unstyled)
+    // ===== the return sequence =====
+    // Reads arrays/home-returns-array.txt, loads the screens in RETURN_SCREENS, and plays
+    // them one after another, over and over.
+    // Each screen's return.js hands over one function (window.homeScreen) that starts it.
+    // It's run afresh at the start of each of its turns; at the end of the turn its timers
+    // are stopped and everything it put on the page is taken away (clearScreen).
+    let endTurnAfterCycle = () => false; // see homeGrid.cycleDone; set at the start of each turn
+
     function startReturnScreen() {
+      const root = document.documentElement;
       // the grid lines were hidden while waiting (see 'return-pending' at the top of this
       // file): show them, or keep them off for a screen with no grid
       function showGridLines(show) {
-        document.documentElement.classList.toggle('no-grid', !show);
-        document.documentElement.classList.remove('return-pending');
+        root.classList.toggle('no-grid', !show);
+        root.classList.remove('return-pending');
       }
+
+      // loads a screen's return.css (switched off until its turn), then its return.js
+      function loadScreen(row) {
+        row.folderPath = 'home-returns/' + row.folder + '/';
+        return new Promise(resolve => {
+          row.css = document.createElement('link');
+          row.css.rel = 'stylesheet';
+          row.css.media = 'not all'; // loaded, but not in use yet
+          row.css.href = row.folderPath + 'return.css';
+          row.css.onload = row.css.onerror = () => {
+            row.css.onload = row.css.onerror = null;
+            window.homeScreen = null;
+            const js = document.createElement('script');
+            js.src = row.folderPath + 'return.js';
+            js.onload = js.onerror = () => { row.start = window.homeScreen; resolve(row); };
+            document.body.appendChild(js);
+          };
+          document.head.appendChild(row.css);
+        });
+      }
+
+      // the browser's timers, for one turn of one screen: they work as usual, but once the
+      // turn is over, anything still waiting never happens
+      function makeTimers() {
+        let over = false;
+        const intervals = [];
+        const ifStillOn = fn => (...args) => { if (!over) fn(...args); };
+        return {
+          setTimeout: (fn, ms) => window.setTimeout(ifStillOn(fn), ms),
+          setInterval: (fn, ms) => {
+            const id = window.setInterval(ifStillOn(fn), ms);
+            intervals.push(id);
+            return id;
+          },
+          requestAnimationFrame: fn => window.requestAnimationFrame(ifStillOn(fn)),
+          stop() { over = true; intervals.forEach(id => clearInterval(id)); }
+        };
+      }
+
+      // takes away everything the last screen put on the page (the box below the grid stays)
+      const PAGE_OWN = '.frame-box, .grid-fade-image, .onkle-line, .h-line, .h-line-extra, .v-line';
+      function clearScreen() {
+        redrawFns.length = 0;
+        [...homeGrid.box.children].forEach(el => { if (!el.matches(PAGE_OWN)) el.remove(); });
+        homeGrid.image.classList.remove('revealed');
+        const title = document.querySelector('.grid-title');
+        title.style.display = 'none';
+        title.style.transition = 'none';
+        title.innerHTML = '';
+        upperAreaSettings = null;
+        upperStageSettings = null;
+      }
+
+      // fades the grid and the title line together (the name, the menu and the box stay).
+      // Returns the fades, so they can be taken off again
+      function fadeScreen(from, to) {
+        return ['.grid-box', '.grid-title'].map(name => {
+          const el = document.querySelector(name);
+          const shown = parseFloat(getComputedStyle(el).opacity); // how solid it is normally
+          return el.animate([{ opacity: from * shown }, { opacity: to * shown }],
+                            { duration: SEQUENCE_FADE_MS, easing: 'ease', fill: 'forwards' });
+        });
+      }
+
+      // one turn: set the page up for this screen, start it, and decide when it ends
+      function playTurn(screens, index) {
+        const row = screens[index];
+        const alone = screens.length === 1;
+        screens.forEach(r => { if (r.css) r.css.media = r === row ? 'all' : 'not all'; });
+        // the small line under "home" in the menu: this screen's Menu Note, or the usual
+        window.homeMenuNote = row.menuNote;
+        document.querySelectorAll('#drawer a:first-child .drawer-small')
+          .forEach(el => { el.textContent = row.menuNote || '(you are here)'; });
+        homeGrid.folder = row.folderPath;
+        gridSpaceExtraSquares = row.extraHeight;
+        positionGridBox();
+
+        const timers = makeTimers();
+        let ended = false;
+        function endTurn() {
+          if (ended) return;
+          ended = true;
+          const next = (index + 1) % screens.length;
+          const fades = fadeScreen(1, 0);
+          // once it has faded out, and the pause is over, change over
+          setTimeout(() => {
+            timers.stop();
+            clearScreen();
+            playTurn(screens, next);
+            fades.forEach(fade => fade.cancel());
+            // (not the title line: each screen fades its own title up)
+            homeGrid.box.animate([{ opacity: 0 }, {}], { duration: SEQUENCE_FADE_MS, easing: 'ease' });
+          }, SEQUENCE_FADE_MS + SEQUENCE_PAUSE_MS);
+        }
+        const timed = row.seconds && !row.cycles; // goes by the clock, not by cycles
+        let cyclesDone = 0;
+        endTurnAfterCycle = () => {
+          if (alone || timed) return false;
+          cyclesDone++;
+          if (cyclesDone < (row.cycles || 1)) return false; // (both columns blank = 1 cycle)
+          endTurn();
+          return true;
+        };
+
+        if (row.start) row.start(homeGrid, timers.setTimeout, timers.setInterval, timers.requestAnimationFrame);
+        showGridLines(row.gridLines);
+        if (!alone) {
+          if (timed) setTimeout(endTurn, row.seconds * 1000);
+          else if (!row.start) setTimeout(endTurn, 1000); // its return.js didn't load: move on
+        }
+      }
+
       fetch('arrays/home-returns-array.txt')
         .then(response => response.text())
         .then(text => {
-          // one row per screen: ID, Name, Folder, Grid, Extra Height -- tab-separated, first row is the header.
+          // one row per screen, tab-separated, first row is the header:
+          // ID, Name, Folder, Grid, Extra Height, Menu Note, Seconds, Cycles
           // Grid: yes = show the grid lines, no = no grid lines (blank also means yes)
           // Extra Height: make the grid space taller, downward, by this many grid squares (blank = 0)
           // Menu Note: the small line under "home" in the menu while this screen shows
           //   (blank = the usual "(you are here)")
+          // Seconds: how long the screen's turn lasts (blank = go by Cycles)
+          // Cycles: how many times it repeats itself in a turn -- entangled dots: pairs;
+          //   roots of unity: cubes. (The art screens don't repeat, so they use Seconds.)
           const rows = text.split(/\r?\n/).slice(1)
             .filter(line => line.trim())
             .map(line => {
-              const [id, name, folder, gridLines, extraHeight, menuNote] = line.split('\t');
+              const [id, name, folder, gridLines, extraHeight, menuNote, seconds, cycles] = line.split('\t');
               return { id: id.trim(), name: name.trim(), folder: folder.trim(),
                        gridLines: (gridLines || '').trim().toLowerCase() !== 'no',
                        extraHeight: parseFloat(extraHeight) || 0,
-                       menuNote: (menuNote || '').trim() };
+                       menuNote: (menuNote || '').trim(),
+                       seconds: parseFloat(seconds) || 0,
+                       cycles: parseInt(cycles, 10) || 0 };
             });
-          if (!rows.length) { showGridLines(true); return; }
-
-          let row;
-          const lastView = sessionStorage.getItem('homeLastView') || '';
-          if (DEV_RETURN_SCREEN) {
-            row = rows.find(r => r.id === String(DEV_RETURN_SCREEN));
-          } else if (window.homeIsReload && lastView.startsWith('return:')) {
-            // a reload: the same screen as last time (see RELOADING at the top of this file)
-            row = rows.find(r => r.id === lastView.slice('return:'.length));
-          }
-          if (!row && !DEV_RETURN_SCREEN) {
-            // the rule (RETURN_SCREENS above): only the listed screens, in that order;
-            // where to start is picked at random once per visit to the site (this browser
-            // tab's session), then each return visit moves one along, starting over after the last
-            const group = RETURN_SCREENS.map(id => rows.find(r => r.id === String(id))).filter(Boolean);
-            const list = group.length ? group : rows;
-            let next = parseInt(sessionStorage.getItem('homeReturnNext'), 10);
-            if (isNaN(next)) next = Math.floor(Math.random() * list.length);
-            row = list[next % list.length];
-            sessionStorage.setItem('homeReturnNext', String((next + 1) % list.length));
-          }
-          if (!row) { showGridLines(true); return; }
-          sessionStorage.setItem('homeLastView', 'return:' + row.id); // (for a reload)
-          // the small line under "home" in the menu: this screen's Menu Note, if it has one
-          // (script.js reads window.homeMenuNote if it builds the menu after this; if the
-          // menu is already built, change it here)
-          if (row.menuNote) {
-            window.homeMenuNote = row.menuNote;
-            document.querySelectorAll('#drawer .drawer-small').forEach(el => { el.textContent = row.menuNote; });
-          }
-          // a taller grid space: work the grid out again before anything is shown
-          if (row.extraHeight) {
-            gridSpaceExtraSquares = row.extraHeight;
-            positionGridBox();
-          }
-          homeGrid.folder = 'home-returns/' + row.folder + '/';
-          const css = document.createElement('link');
-          css.rel = 'stylesheet';
-          css.href = homeGrid.folder + 'return.css';
-          const loadScript = () => {
-            const js = document.createElement('script');
-            js.src = homeGrid.folder + 'return.js';
-            // the grid (and blank box) stay hidden until the screen has run, so a screen
-            // that sets its own grid space never shows the usual one first
-            js.onload = js.onerror = () => {
-              showGridLines(row.gridLines);
-              // dev only: move on to the next screen by itself (see DEV_AUTO_NEXT_SECONDS)
-              if (DEV_AUTO_NEXT_SECONDS > 0) setTimeout(() => {
-                sessionStorage.setItem('devAutoNext', '1'); // (counts as arriving, so the next screen shows)
-                location.reload();
-              }, DEV_AUTO_NEXT_SECONDS * 1000);
-            };
-            document.body.appendChild(js);
-          };
-          css.onload = loadScript;
-          css.onerror = loadScript;
-          document.head.appendChild(css);
+          const screens = RETURN_SCREENS.map(id => rows.find(r => r.id === String(id))).filter(Boolean);
+          if (!screens.length) { showGridLines(true); return; }
+          sessionStorage.setItem('homeLastView', 'return'); // (for a reload)
+          // load the screens one by one, then start
+          let loading = Promise.resolve();
+          screens.forEach(row => { loading = loading.then(() => loadScreen(row)); });
+          return loading.then(() => {
+            // start and clear each one straight away, before anything is shown, just to learn
+            // how much room it asks for (homeGrid.setUpperArea)
+            sequenceSpaces = screens.map(row => {
+              const timers = makeTimers();
+              row.css.media = 'all';
+              if (row.start) row.start(homeGrid, timers.setTimeout, timers.setInterval, timers.requestAnimationFrame);
+              const space = { extraHeight: row.extraHeight, area: upperAreaSettings };
+              timers.stop();
+              clearScreen();
+              row.css.media = 'not all';
+              return space;
+            });
+            homeGrid.showBoxImage(SEQUENCE_BOX_IMAGE);
+            playTurn(screens, 0);
+          });
         })
-        .catch(() => showGridLines(true)); // the list couldn't be read: at least show the grid
+        .catch(err => { console.error(err); showGridLines(true); }); // at least show the grid
     }
   </script>
 
