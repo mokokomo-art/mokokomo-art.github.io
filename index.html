@@ -166,6 +166,10 @@
     // the image in the box below the grid: it fades up once, at the start, and stays there
     // the whole time, whichever screen is playing
     const SEQUENCE_BOX_IMAGE = 'home-returns/box-images/Seal_of_Good_Practice.svg';
+    // the image comes first, on its own: this long after the page appears, the first screen
+    // (its grid and its animation together) fades in and starts (1000 = 1 second). At 2500 the image has
+    // finished fading up (half a second's wait, then 2 seconds -- see showBoxImage below)
+    const SEQUENCE_START_MS = 1200;
 
     const redrawFns = []; // each return screen's "draw again" steps (see onRedraw below)
 
@@ -893,8 +897,20 @@
               row.css.media = 'not all';
               return space;
             });
+            // the box and its image first, with the upper area empty...
+            gridSpaceExtraSquares = screens[0].extraHeight;
+            homeGrid.box.style.opacity = '0';
+            homeGrid.showTitle('&nbsp;'); // (holds the title line's space, so the box is in its place from the start)
+            positionGridBox();
             homeGrid.showBoxImage(SEQUENCE_BOX_IMAGE);
-            playTurn(screens, 0);
+            root.classList.remove('return-pending');
+            // ...then the first screen
+            setTimeout(() => {
+              clearScreen();
+              playTurn(screens, 0);
+              homeGrid.box.style.opacity = '';
+              homeGrid.box.animate([{ opacity: 0 }, {}], { duration: SEQUENCE_FADE_MS, easing: 'ease' });
+            }, SEQUENCE_START_MS);
           });
         })
         .catch(err => { console.error(err); showGridLines(true); }); // at least show the grid
