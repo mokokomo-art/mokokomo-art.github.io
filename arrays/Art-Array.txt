@@ -11,8 +11,8 @@ ID-num	Category	category Order	Everything	Piece	File Name	date-opus	size	info	Pr
 10	1	5	1	Network(s) of Bales + Outliers	Network(s) of Bales + Outliers.webp	2025-03-01	36'' x 29''	archival print,  ink marker.	
 11	1	3	1	Earth, Sky, Mortals, Divinities	fourfold.webp	2025-08/01	24'' x 22''	archival prints, color pencil,  ink marker.	1000. framed. Museum Acrylic glazing,
 12	2	2	1	35mm Slide/Mt Rainier Ice Cave	35mm Slide Mt Rainier Ice Cave.webp	2023-08-01	19'' x 24''	archival print	
-13	2	4	1	SX-70 Eclipse	SX-70 Eclipse.webp	2023-10-01	19'' x 24''	archival print	
-14	2			SX-70 Umbrella 	SX-70 Umbrella.webp	2025-02-02	37'' x 44''	archival print	
-15	2			SX-70 Parka 	SX-70 Parka.webp	2025-02-01	37'' x 44''	archival print	
-16	2	3	1	SX-70 Umbrella, SX-70 Parka	SX-70 Umbrella-Parka.webp	2025-02-02	37'' x44'' each	archival print	
-17	2	1	1	(yellow and red, yellow and black)	(yellow-red, yellow-black).webp	2026-08-01	22'' x 26'' each	archival print	
+13	2	4	1	SX-70 Eclipse	SX-70 Eclipse.webp	2023-10-01	19'' x 24''	archival print	contact mk
+14	2			SX-70 Umbrella 	SX-70 Umbrella.webp	2025-02-02	37'' x 44''	archival print	contact mk
+15	2			SX-70 Parka 	SX-70 Parka.webp	2025-02-01	37'' x 44''	archival print	contact mk
+16	2	3	1	SX-70 Umbrella, SX-70 Parka	SX-70 Umbrella-Parka.webp	2025-02-02	37'' x 44'' each	archival print	contact mk
+17	2	1	1	(yellow and red, yellow and black)	(yellow-red, yellow-black).webp	2026-08-01	22'' x 26'' each	archival print	contact mk
