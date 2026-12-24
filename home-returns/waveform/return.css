@@ -1,0 +1,92 @@
+/* ===== return screen: waveform ===== */
+
+/* the drawing surface, laid over the whole grid */
+.waveform-drawing {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* the x axis, and the line that is first the sine wave, then the plain waveform: 1px white lines, same as the grid lines */
+.waveform-axis,
+.waveform-line {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1;
+}
+
+/* the x axis only: 50% see-through, like the grid lines in entangled dots (1 = full white, 0 = invisible) */
+.waveform-axis {
+  opacity: 0.5;
+}
+
+/* the three layers the waveform is painted on: the glow, the line, and the pulse of light
+   (colors and sizes are set in return.js) */
+.waveform-paint {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+
+/* the ripple: plain white strokes, no glow */
+.waveform-ripple {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1;
+}
+
+/* the ripple once the pulse of light has painted it: blue strokes with a blue glow.
+   In each drop-shadow, the px number is how far the glow spreads; two of them make it stronger. */
+.waveform-ripple-blue {
+  color: #1962a7; /* the blue, for both the strokes and the glow (the seal's blue is #174b7b; the first, brighter blue was #1e90ff) */
+  fill: none;
+  stroke: currentColor; /* (currentColor = the color set above) */
+  stroke-width: 1;
+  filter: drop-shadow(0 0 2px currentColor) drop-shadow(0 0 6px currentColor);
+}
+
+/* the labels where the wave crosses the axis (π, 2π, 3π ...): hidden until the wave
+   reaches them (return.js adds "shown"). Same lettering as the roots of unity labels, but smaller. */
+.waveform-label {
+  position: absolute;
+  white-space: nowrap;
+  color: #fff;
+  font-family: Georgia, serif;
+  font-size: 24px;
+  line-height: 1;
+  opacity: 0;
+}
+
+.waveform-label.shown {
+  opacity: 1;
+}
+
+/* labels that sit above the axis: placed by their bottom edge instead of their top */
+.waveform-label.above {
+  transform: translateY(-100%);
+}
+
+/* index.html cuts off anything outside the grid's space; not on this screen, so the ripple
+   isn't trimmed at the waveform's deepest dip */
+.grid-box {
+  clip-path: none !important;
+}
+
+/* phones held upright: smaller labels */
+@media (orientation: portrait) and (max-width: 700px) {
+  .waveform-label {
+    font-size: 12px;
+  }
+}
+
+/* phones held sideways: smaller labels too */
+@media (orientation: landscape) and (max-height: 600px) and (hover: none) and (pointer: coarse) {
+  .waveform-label {
+    font-size: 12px;
+  }
+}

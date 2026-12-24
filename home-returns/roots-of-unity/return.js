@@ -20,6 +20,15 @@
 // turn is over. index.html runs this block afresh at the start of each turn.
 window.homeScreen = function (grid, setTimeout, setInterval, requestAnimationFrame) {
 
+  // *** REMINDER: MOVING THIS SCREEN UP OR DOWN ALSO AFFECTS WAVEFORM ***
+  // The waveform's x axis is set to the same height as the x axis here, but it does NOT follow
+  // by itself. If you change the position here, change home-returns/waveform/return.js to match:
+  //   - phones: the numbers in setUpperArea and setUpperStage just below
+  //       -> put the same numbers in UNITY_ON_PHONES in waveform's return.js
+  //   - computers and iPads: the x axis here is on the "c" line (its place depends on this
+  //     screen's Extra Height in arrays/home-returns-array.txt)
+  //       -> change the line number in axisHeight() in waveform's return.js
+
   // ----- this screen's own upper area, on phones -----
   // padding from the screen's edges, in percent of the screen (see setUpperArea in index.html).
   // Computers and iPads keep the usual (plus the Extra Height in the array).
