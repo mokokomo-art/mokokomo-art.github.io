@@ -1,5 +1,6 @@
-ID	Name	Folder	Grid	Extra Height	Menu Note	Seconds	Cycles
-1	mk art display	mk-art-display	yes			10	
-2	entangled dots	entangled-dots	yes				9
-3	roots of unity	roots-of-unity	no	2			1
-4	select art display	select-art-display	yes			4	
+ID	Order	Name	Folder	Grid	Extra Height	Menu Note	Seconds	Cycles
+1	0	mk art display	mk-art-display	yes			10	
+2	1	entangled dots	entangled-dots	yes				5
+3	2	roots of unity	roots-of-unity	no	2			1
+4	4	select art display	select-art-display	yes			4	
+5	3	waveform	waveform	no				1
