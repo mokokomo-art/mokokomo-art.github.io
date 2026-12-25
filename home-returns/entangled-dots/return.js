@@ -42,6 +42,9 @@ window.homeScreen = function (grid, setTimeout, setInterval, requestAnimationFra
   const SPLASH_SHRINK_MS = 800;    // how long the shrinking back takes
   const SPLASH_OPACITY = 0.2;      // how faint: 1 = solid, 0 = invisible
   const SPLASH_PAUSE_MS = 0;       // extra wait after the splash, before the next pair
+  // ----- a beat at each end (1000 = 1 second) -----
+  const WAIT_BEFORE_FIRST_MS = 250; // just the grid, this long before the first pair (counted from the end of the cross dissolve)
+  const WAIT_AFTER_LAST_MS = 250;   // the last pair stays still this long after its splashes finish, before the next dissolve
   let pairCount = 0;            // how many pairs have been added so far
   let recentDotColors = [];     // colors of the most recent pairs, newest last
   let dots = [];                // each dot on the grid: { gx, gy, el }, oldest first
@@ -167,13 +170,15 @@ window.homeScreen = function (grid, setTimeout, setInterval, requestAnimationFra
   // arrays/home-returns-array.txt); then the last pair stays while the screen fades out
   function nextPair() {
     addDotPair();
-    setTimeout(() => { if (!grid.cycleDone()) nextPair(); },
+    setTimeout(() => { if (!grid.cycleDone(WAIT_AFTER_LAST_MS)) nextPair(); },
                SPLASH_GROW_MS + SPLASH_SHRINK_MS + SPLASH_PAUSE_MS);
   }
-  nextPair();
+  // (the first screen to play has no dissolve before it, so only the beat is waited)
+  const startMs = (grid.firstTurn ? 0 : grid.dissolveMs) + WAIT_BEFORE_FIRST_MS;
+  setTimeout(nextPair, startMs);
 
   // title under the grid: in place now, invisible; fades up once the first pair is in
   grid.showTitle(TITLE_TEXT);
-  setTimeout(() => grid.fadeUpTitle(TITLE_FADE_MS), DOT_FADE_MS);
+  setTimeout(() => grid.fadeUpTitle(TITLE_FADE_MS), startMs + DOT_FADE_MS);
 
 };

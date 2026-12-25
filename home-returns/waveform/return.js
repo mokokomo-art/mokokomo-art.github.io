@@ -1,8 +1,10 @@
 // ===== return screen: waveform =====
 // No grid lines (set in arrays/home-returns-array.txt: the Grid column).
 // What it does:
-//   1. Starts blank, then the x axis draws in, left to right, at the same height as the x axis
-//      in roots of unity (on computers: level with the "c" in the name).
+//   1. Starts with a short x axis, the same length and height as the one in roots of unity (on
+//      computers: level with the "c" in the name). Once the cross dissolve from the screen before
+//      is over, it grows out to both sides, to its full length. (When this is the first screen to
+//      play, it starts blank and the x axis grows out from the center.)
 //   2. When the axis is complete, the wave draws in from the left: one plain sine wave. It
 //      starts a little after the axis does, and ends a little before it.
 //   3. When the wave reaches 2π, the waveform starts at the left and follows along behind it:
@@ -43,13 +45,14 @@ window.homeScreen = function (grid, setTimeout, setInterval, requestAnimationFra
     phoneUpright:  { top: 36, bottom: 65, size: 75 },
     phoneSideways: { top: 36, bottom: 16, size: 75 }
   };
-  const START_DELAY_MS = 800;     // blank for this long before the x axis starts (1000 = 1 second)
-  const X_AXIS_MS = 1000;         // how long the x axis takes to draw, left to right
-  const WAVE_MS = 3000;           // how long the wave takes to draw, left to right, at an even speed
+  const START_DELAY_MS = 800;     // only when this is the first screen to play: blank for this long before the x axis starts (1000 = 1 second)
+  const X_AXIS_MS = 1000;         // how long the x axis takes to grow out to its full length
+  const AXIS_START_PERCENT = 50;  // the x axis's starting length, in percent of its full length -- used only if roots of unity isn't one of the screens playing
+  const WAVE_MS = 1500;           // how long the wave takes to draw, left to right, at an even speed
   const SHOW_LABELS = false;      // π, 2π, 3π ... where the wave crosses the axis: true = on, false = off
   const LABEL_GAP_PX = 5;         // space between a crossing and its label, in pixels
   const WAVEFORM_STARTS_AT_PI = 2; // the waveform starts when the sine wave has reached this many π (2 = one full wave)
-  const WAVEFORM_MS = 4000;       // how long the waveform takes to draw, left to right, at an even speed
+  const WAVEFORM_MS = 2000;       // how long the waveform takes to draw, left to right, at an even speed
   const WAVEFORM_HEIGHT_PERCENT = 90; // its tallest peak to its deepest dip, in percent of the grid's height
   const JOIN_PERCENT = 10;        // how long the stretch is where the sine wave bends into the waveform, in percent of the wave's length (plain line only)
   const PLAIN_LINE = true;        // the waveform: true = a thin white line, false = the glowing blue brush below
@@ -68,7 +71,7 @@ window.homeScreen = function (grid, setTimeout, setInterval, requestAnimationFra
   // the pulse of light that travels along the finished waveform, painting the ripple blue:
   const SHOW_PULSE = true;        // true = on, false = off
   const PULSE_WAIT_MS = 0;        // once everything is drawn, wait this long before the first pulse
-  const PULSE_MS = 4000;          // how long a pulse takes to travel from end to end
+  const PULSE_MS = 3350;          // how long a pulse takes to travel from end to end
   const PULSE_THICK_PX = 4;       // how thick the pulse is on the plain line, in pixels (on the glowing waveform it follows that line's thickness)
   const PULSE_TAIL_PERCENT = 1.5; // how long its fading tail is, in percent of the waveform's length (measured along the line)
   const PULSE_COLOR = [255, 255, 255];      // the pulse: white
@@ -76,7 +79,7 @@ window.homeScreen = function (grid, setTimeout, setInterval, requestAnimationFra
   // the second pulse, which wipes the waveform away (same thickness as the first):
   const SHOW_WIPE = true;         // true = on, false = off
   const WIPE_WAIT_MS = 0;         // once the first pulse is done, wait this long before the second one starts
-  const WIPE_MS = 5000;           // how long it takes to travel from end to end
+  const WIPE_MS = 4150;           // how long it takes to travel from end to end
   const WIPE_SPEED_UP = 1.5;      // 1 = an even speed; bigger = starts slower and speeds up more (the total time stays the same)
   const WIPE_TAIL_PERCENT = 0.4;  // its tail: very short, just enough to suggest movement (measured like PULSE_TAIL_PERCENT)
   const WIPE_COLOR = PULSE_COLOR;           // the same colors as the first pulse (for its own, write them like PULSE_COLOR above)
@@ -84,7 +87,7 @@ window.homeScreen = function (grid, setTimeout, setInterval, requestAnimationFra
   // the ripple: the up-and-down strokes over the waveform
   const SHOW_RIPPLE = true;       // true = on, false = off
   const RIPPLE_WAIT_MS = 0;       // once the waveform is complete, wait this long before the ripple starts
-  const RIPPLE_MS = 4000;         // how long the ripple takes to draw, left to right, at an even speed
+  const RIPPLE_MS = 3350;         // how long the ripple takes to draw, left to right, at an even speed
   const RIPPLE_TOTAL_PX = 40;     // the ripple's full height at its loudest, in pixels (40 = 20 above the waveform, 20 below)
   const RIPPLE_TOTAL_PHONE_PX = 20; // the same, on phones held upright (the waveform is much smaller there)
   const RIPPLE_TIGHT_PX = 1;      // how tight it is: the distance from one stroke to the next, in pixels
@@ -336,13 +339,26 @@ window.homeScreen = function (grid, setTimeout, setInterval, requestAnimationFra
     return height;
   }
 
+  // where the x axis starts from, its left and right ends: the same as roots of unity's x axis,
+  // or a single point in the center when this is the first screen to play
+  const isFirst = grid.firstTurn;
+  function axisStart(f) {
+    const center = f.left + f.width / 2;
+    if (isFirst) return [center, center];
+    if (grid.unityAxis) return [grid.unityAxis.left, grid.unityAxis.right];
+    const half = f.width * AXIS_START_PERCENT / 100 / 2;
+    return [center - half, center + half];
+  }
+
   // works out the axis and the wave. The wave is one point for every pixel across, joined up into a line
   function draw() {
     const f = grid.frame; // the visible part of the grid
     if (!f) return;
     const middle = axisHeight();
-    axis.setAttribute('x1', f.left);
-    axis.setAttribute('x2', f.left + f.width * axisDrawn);
+    // the x axis grows from its starting length (axisDrawn = 0) to the full width (axisDrawn = 1)
+    const [startLeft, startRight] = axisStart(f);
+    axis.setAttribute('x1', startLeft + (f.left - startLeft) * axisDrawn);
+    axis.setAttribute('x2', startRight + (f.left + f.width - startRight) * axisDrawn);
     axis.setAttribute('y1', middle);
     axis.setAttribute('y2', middle);
     const reach = f.height * WAVE_HEIGHT_PERCENT / 100 / 2; // how far it goes above and below the middle
@@ -424,7 +440,7 @@ window.homeScreen = function (grid, setTimeout, setInterval, requestAnimationFra
     step();
   }
 
-  // the axis draws in (fast at first, slowing to a stop), then the wave (at an even speed)
+  // the axis grows out (fast at first, slowing to a stop), then the wave (at an even speed)
   function drawAxis() { animate(X_AXIS_MS, t => { axisDrawn = 1 - (1 - t) ** 3; }, drawWave); }
   // partway through, once the wave reaches WAVEFORM_STARTS_AT_PI, the waveform sets off after it
   function drawWave() {
@@ -467,6 +483,6 @@ window.homeScreen = function (grid, setTimeout, setInterval, requestAnimationFra
     dabsFor = ''; // (starts the painting layers afresh)
     drawWave();
   }
-  setTimeout(drawAxis, START_DELAY_MS);
+  setTimeout(drawAxis, isFirst ? START_DELAY_MS : grid.dissolveMs);
 
 };

@@ -159,11 +159,9 @@
     // dots: pairs of dots; roots of unity: cubes). Use one or the other; Cycles wins if both.
     const ONLY_SCREEN = 0; // before pushing, this should be 0
 
-    // between two screens: the old one fades out over this long, then the new one fades in
-    // over the same time (1000 = 1 second; 0 = no fade, a straight cut)
+    // between two screens: a cross dissolve this long. The old screen's last picture fades out
+    // while the new screen fades in, both at once (1000 = 1 second; 0 = a straight cut)
     const SEQUENCE_FADE_MS = 800;
-    // the upper area stays empty this long between the fade out and the fade in (1000 = 1 second)
-    const SEQUENCE_PAUSE_MS = 0;
 
     // the image in the box below the grid: it fades up once, at the start, and stays there
     // the whole time, whichever screen is playing
@@ -190,7 +188,16 @@
       // a screen that repeats itself calls this each time it finishes a full cycle.
       // Answer: true = its turn is over, so it should stop; false = it has more cycles to
       // go (or it's playing alone, or has a time limit), so it should carry on with another
-      cycleDone() { return endTurnAfterCycle(); },
+      // waitMs = if its turn is over, hold its last picture this long before the dissolve (1000 = 1 second)
+      cycleDone(waitMs = 0) { return endTurnAfterCycle(waitMs); },
+      // true = this is the first screen to play since the page opened, so nothing comes before it.
+      // false = it's dissolving in from another screen, so it should have its first picture
+      // (its x axis or grid) in place from the start, and wait dissolveMs before moving
+      firstTurn: true,
+      dissolveMs: SEQUENCE_FADE_MS,
+      // the two ends of the x axis in roots of unity, { left, right } (pixel positions in the grid).
+      // Set by roots of unity; waveform's x axis starts at that length
+      unityAxis: null,
       // run fn again every time the grid is rebuilt (page load, resize, turning the phone)
       onRedraw(fn) { redrawFns.push(fn); },
       // put text in the box below the grid, and show it
@@ -798,15 +805,62 @@
         upperStageSettings = null;
       }
 
-      // fades the grid and the title line together (the name, the menu and the box stay).
-      // Returns the fades, so they can be taken off again
-      function fadeScreen(from, to) {
-        return ['.grid-box', '.grid-title'].map(name => {
-          const el = document.querySelector(name);
-          const shown = parseFloat(getComputedStyle(el).opacity); // how solid it is normally
-          return el.animate([{ opacity: from * shown }, { opacity: to * shown }],
-                            { duration: SEQUENCE_FADE_MS, easing: 'ease', fill: 'forwards' });
+      // makes a still copy of something on the page, exactly as it looks right now. Its look is
+      // written into the copy itself, so it stays the same when the next screen's CSS takes over
+      function stillCopy(el) {
+        const copy = el.cloneNode(true);
+        const originals = [el, ...el.querySelectorAll('*')];
+        const copies = [copy, ...copy.querySelectorAll('*')];
+        originals.forEach((original, i) => {
+          const look = getComputedStyle(original);
+          const still = copies[i];
+          // (hidden pieces, such as the grid lines on a screen with no grid, aren't needed)
+          if (i > 0 && look.visibility === 'hidden' && !original.children.length) { still.remove(); return; }
+          for (const property of look) still.style.setProperty(property, look.getPropertyValue(property));
+          still.style.transition = 'none';
+          still.style.animation = 'none';
+          still.removeAttribute('class'); // (so nothing else on the page mistakes it for the real one)
+          // a canvas is copied blank: paint its picture in
+          if (original.tagName === 'CANVAS' && original.width && original.height) {
+            still.getContext('2d').drawImage(original, 0, 0);
+          }
+          if (still.tagName === 'IMG') still.decoding = 'sync'; // (there at once, no blink)
         });
+        return copy;
+      }
+
+      // the old screen's last picture: still copies of the grid and the title line, laid exactly
+      // where they are now (the name, the menu and the box below aren't part of it)
+      let stills = [];
+      function removeStills() {
+        stills.forEach(still => still.remove());
+        stills = [];
+      }
+      window.addEventListener('resize', removeStills); // (it wouldn't fit the new size)
+      function holdLastPicture() {
+        removeStills();
+        const grid = stillCopy(homeGrid.box);
+        homeGrid.box.after(grid);
+        stills.push(grid);
+        const title = document.querySelector('.grid-title');
+        if (getComputedStyle(title).display !== 'none') {
+          const place = title.getBoundingClientRect();
+          const still = stillCopy(title);
+          Object.assign(still.style, { position: 'absolute', margin: '0',
+            left: place.left + window.scrollX + 'px', top: place.top + window.scrollY + 'px' });
+          document.body.appendChild(still);
+          stills.push(still);
+        }
+      }
+
+      // the cross dissolve: the old screen's last picture fades out while the new screen fades in
+      // (not the new title line: each screen fades its own title up)
+      function dissolve() {
+        const timing = { duration: SEQUENCE_FADE_MS, easing: 'ease', fill: 'forwards' };
+        stills.forEach(still => {
+          still.animate([{}, { opacity: 0 }], timing).onfinish = () => still.remove();
+        });
+        homeGrid.box.animate([{ opacity: 0 }, {}], { duration: SEQUENCE_FADE_MS, easing: 'ease' });
       }
 
       // one turn: set the page up for this screen, start it, and decide when it ends
@@ -827,25 +881,21 @@
         function endTurn() {
           if (ended) return;
           ended = true;
-          const next = (index + 1) % screens.length;
-          const fades = fadeScreen(1, 0);
-          // once it has faded out, and the pause is over, change over
-          setTimeout(() => {
-            timers.stop();
-            clearScreen();
-            playTurn(screens, next);
-            fades.forEach(fade => fade.cancel());
-            // (not the title line: each screen fades its own title up)
-            homeGrid.box.animate([{ opacity: 0 }, {}], { duration: SEQUENCE_FADE_MS, easing: 'ease' });
-          }, SEQUENCE_FADE_MS + SEQUENCE_PAUSE_MS);
+          // hold this screen's last picture, start the next screen, and dissolve from one to the other
+          holdLastPicture();
+          timers.stop();
+          clearScreen();
+          homeGrid.firstTurn = false;
+          playTurn(screens, (index + 1) % screens.length);
+          dissolve();
         }
         const timed = row.seconds && !row.cycles; // goes by the clock, not by cycles
         let cyclesDone = 0;
-        endTurnAfterCycle = () => {
+        endTurnAfterCycle = waitMs => {
           if (alone || timed) return false;
           cyclesDone++;
           if (cyclesDone < (row.cycles || 1)) return false; // (both columns blank = 1 cycle)
-          endTurn();
+          if (waitMs) setTimeout(endTurn, waitMs); else endTurn();
           return true;
         };
 

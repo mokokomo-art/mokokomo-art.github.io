@@ -3,7 +3,8 @@
 // arrays/home-returns-array.txt: the Grid and Extra Height columns).
 //
 // What it does:
-//   1. The opening, once: the x axis draws in, then the y axis, then the unit circle,
+//   1. The opening: the x axis draws in (only when this is the first screen to play; otherwise
+//      it's there from the start, for the cross dissolve), then the y axis, then the unit circle,
 //      with 1, i, -1, -i appearing at the ends of the axes as the circle reaches each one.
 //   2. The cube, over and over (a new color each time round):
 //      - the three third-roots radii draw out (to 0, 120 and 240 degrees), then a short beat
@@ -12,8 +13,10 @@
 //        (hexagon + three radii = a cube). Meanwhile the axes inside the circle fade away.
 //      - a pause, then the cube comes apart: the hexagon's sides pull back into the ends of
 //        the three radii, then the radii pull back into the center. Meanwhile the axes
-//        inside the circle fade back in and the white dots fade out.
-//      - a pause, then round again.
+//        inside the circle fade back in and the white dots fade out. The labels dissolve
+//        while the hexagon's sides pull back. As the radii pull in, the circle shrinks to
+//        nothing a beat behind them, taking the y axis along. Only the x axis is left.
+//      - a pause, then round again, starting with the y axis (the x axis stays).
 // Everything for this screen sits inside this one block, so its names can never clash
 // with names in index.html or another screen. "grid" is what index.html hands over
 // (see window.homeGrid in index.html), along with timers that stop when this screen's
@@ -67,9 +70,9 @@ window.homeScreen = function (grid, setTimeout, setInterval, requestAnimationFra
   // ----- overall speed -----
   // how long one whole turn takes, in seconds: the opening plus one cube. Every timing below
   // is sped up or slowed down by the same proportion (PACE) to fit.
-  // At their original speed (the numbers below, as written) it all adds up to 17.05 seconds.
+  // At their original speed (the numbers below, as written) it all adds up to 17.55 seconds.
   const TURN_SECONDS = 10;
-  const PACE = TURN_SECONDS / 17.05;
+  const PACE = TURN_SECONDS / 17.55;
 
   // ----- the opening (1000 = 1 second) -----
   const START_DELAY_MS = 300 * PACE; // wait after the page appears before the x axis starts
@@ -106,10 +109,13 @@ window.homeScreen = function (grid, setTimeout, setInterval, requestAnimationFra
   // on at that same speed and slow down into the center (one continuous motion);
   // 'linear' = an even speed for both
   const CUBE_SIDES_IN_SPEED = 'ease-in';
+  // the circle (with the y axis) starts to shrink this long after the radii start to pull in,
+  // and finishes this much after them (0 = together)
+  const CIRCLE_BEHIND_MS = 500 * PACE;
 
   // ----- looping -----
   // true = once the cube has come apart, wait LOOP_PAUSE_MS, then build it again, over and
-  // over (the opening is drawn only once, at the start). false = once and stop.
+  // over (from the y axis on: the x axis is drawn only once, at the start). false = once and stop.
   const LOOP = true;
   const LOOP_PAUSE_MS = 500 * PACE;
   // (how many cubes in a turn: the Cycles column in arrays/home-returns-array.txt)
@@ -267,20 +273,15 @@ window.homeScreen = function (grid, setTimeout, setInterval, requestAnimationFra
       (originX - space.left) - past - g - label(180).offsetWidth - edge                  // room to the left, for -1
     );
     const axisEnd = unit + past; // how far each axis reaches from the origin
-    center = { x: originX, y: originY, unit: unit };
+    center = { x: originX, y: originY, unit: unit, axisEnd: axisEnd };
     // (math's y goes UP, the screen's goes DOWN, so a point (a, b) sits at
     //  originX + a * unit,  originY - b * unit -- see rootPoint)
 
-    // x axis: left to right; y axis: top to bottom
+    // x axis: left to right
     setLine(xAxis, { x: originX - axisEnd, y: originY }, { x: originX + axisEnd, y: originY });
-    setLine(yAxis, { x: originX, y: originY - axisEnd }, { x: originX, y: originY + axisEnd });
     xAxisPiece.length = yAxisPiece.length = 2 * axisEnd;
-    // unit circle, and the mask circle that fades the axes inside it
-    [unitCircle, axisMaskInside].forEach(c => {
-      c.setAttribute('cx', originX);
-      c.setAttribute('cy', originY);
-      c.setAttribute('r', unit);
-    });
+    grid.unityAxis = { left: originX - axisEnd, right: originX + axisEnd }; // (waveform's x axis starts at this length)
+    placeCircleAndYAxis();
     circlePiece.length = 2 * Math.PI * unit;
     // the radii, the turning line, the sides and the dots
     thirdRadii.forEach(r => { setLine(r.el, center, rootPoint(r.k)); r.piece.length = unit; });
@@ -330,6 +331,21 @@ window.homeScreen = function (grid, setTimeout, setInterval, requestAnimationFra
     el.setAttribute('y2', to.y);
   }
 
+  // places the unit circle, the mask circle that fades the axes inside it, and the y axis
+  // (top to bottom). At the end the circle shrinks into the center and the y axis goes with
+  // it, in proportion (circleIn: 0 = full size, 1 = gone).
+  let circleIn = 0;
+  function placeCircleAndYAxis() {
+    if (!center) return;
+    const size = 1 - circleIn;
+    [unitCircle, axisMaskInside].forEach(c => {
+      c.setAttribute('cx', center.x);
+      c.setAttribute('cy', center.y);
+      c.setAttribute('r', center.unit * size);
+    });
+    setLine(yAxis, { x: center.x, y: center.y - center.axisEnd * size }, { x: center.x, y: center.y + center.axisEnd * size });
+  }
+
   // places the turning line: from its pivot root, pointing at its current angle
   function placeMover() {
     if (!center) return;
@@ -353,6 +369,14 @@ window.homeScreen = function (grid, setTimeout, setInterval, requestAnimationFra
   }
 
   // ===== the opening =====
+
+  // the y axis, then the circle with its labels, then the cube
+  function playFromYAxis() {
+    drawPiece(yAxisPiece, () => {
+      drawPiece(circlePiece, playRound); // circle drawn: on to the cube
+      showLabelsAsCircleDraws();
+    });
+  }
 
   // draws one piece, then calls next() when it's done
   function drawPiece(piece, next) {
@@ -413,7 +437,7 @@ window.homeScreen = function (grid, setTimeout, setInterval, requestAnimationFra
             // enough cubes for this turn: the next screen takes over (see cycleDone in index.html)
             if (grid.cycleDone()) return;
             resetForNextRound();
-            playRound();
+            playFromYAxis();
           }, LOOP_PAUSE_MS);
         }));
     }), THIRD_RADIUS_MS + THIRD_REST_MS);
@@ -461,6 +485,11 @@ window.homeScreen = function (grid, setTimeout, setInterval, requestAnimationFra
         dot.style.transition = `opacity ${bothMs}ms linear`;
         dot.classList.remove('shown');
       });
+      // the labels (1, i, -1, -i) dissolve while the sides pull back, over the same time
+      labels.forEach(label => {
+        label.el.style.transition = `opacity ${CUBE_SIDES_IN_MS}ms linear`;
+        label.el.classList.remove('shown');
+      });
       // the sides
       animate(CUBE_SIDES_IN_MS, f => {
         sidesIn = CUBE_SIDES_IN_SPEED === 'linear' ? f : f * f; // ease-in: slow at first, then quicker
@@ -474,7 +503,12 @@ window.homeScreen = function (grid, setTimeout, setInterval, requestAnimationFra
         animate(CUBE_SIDES_IN_MS, f => {
           const eased = CUBE_SIDES_IN_SPEED === 'linear' ? f : 1 - (1 - f) * (1 - f);
           thirdRadii.forEach(r => r.el.style.strokeDashoffset = r.piece.length * eased);
-        }, next);
+        });
+        // the circle shrinks the same way, a beat behind the radii; the y axis goes with it
+        setTimeout(() => animate(CUBE_SIDES_IN_MS, f => {
+          circleIn = CUBE_SIDES_IN_SPEED === 'linear' ? f : 1 - (1 - f) * (1 - f);
+          placeCircleAndYAxis();
+        }, next), CIRCLE_BEHIND_MS);
       });
     }, CUBE_PAUSE_MS);
   }
@@ -490,6 +524,16 @@ window.homeScreen = function (grid, setTimeout, setInterval, requestAnimationFra
     radius.style.opacity = '';
     // the dots are already faded out: put back their usual (instant) appearing
     dots.forEach(dot => dot.style.transition = '');
+    // the labels already dissolved: put back their usual appearing (as the circle draws)
+    labels.forEach(label => label.el.style.transition = `opacity ${LABEL_FADE_MS}ms ease`);
+    // the y axis and the circle: undrawn (hidden, at once), then back to full size
+    [yAxisPiece, circlePiece].forEach(piece => {
+      piece.el.style.transition = 'none';
+      piece.el.style.strokeDashoffset = piece.length;
+      piece.drawn = false;
+    });
+    circleIn = 0;
+    placeCircleAndYAxis();
   }
 
   // fades the axes inside the circle: the mask circle's opacity goes from where it is now
@@ -514,16 +558,16 @@ window.homeScreen = function (grid, setTimeout, setInterval, requestAnimationFra
   // the title line (fades up by itself -- see TITLE_TEXT above)
   grid.showTitle(TITLE_TEXT);
 
+  // another screen came before: the x axis is there from the start, and the rest waits for the
+  // cross dissolve to finish
+  if (!grid.firstTurn) xAxisPiece.drawn = true;
   place();
   grid.onRedraw(place);
-  setTimeout(() => {
-    drawPiece(xAxisPiece, () => {
-      grid.fadeUpTitle(TITLE_FADE_MS); // x axis drawn: the title fades up
-      drawPiece(yAxisPiece, () => {
-        drawPiece(circlePiece, playRound); // circle drawn: on to the cube
-        showLabelsAsCircleDraws();
-      });
-    });
-  }, START_DELAY_MS);
+  function afterXAxis() {
+    grid.fadeUpTitle(TITLE_FADE_MS); // x axis drawn: the title fades up
+    playFromYAxis();
+  }
+  if (grid.firstTurn) setTimeout(() => drawPiece(xAxisPiece, afterXAxis), START_DELAY_MS);
+  else setTimeout(afterXAxis, grid.dissolveMs);
 
 };
